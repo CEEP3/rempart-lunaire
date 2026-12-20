@@ -1,10 +1,10 @@
 // Rempart lunaire : l'application (écrans, commandes, sauvegarde, affichage de la partie).
 
 import { ROBOTS, GLOUBS, NIVEAUX, CHAPITRES, ATELIER, GAINS, DEFIS, EMPLACEMENTS_DEPART } from './donnees.js';
-import { creerPartie, avancer, poser, peutPoser, recycler, ramasser, robotEn, etoiles, avancement, COLONNES } from './moteur.js';
+import { creerPartie, avancer, poser, peutPoser, recycler, ramasser, robotEn, etoiles, avancement, drapeaux, statsRobot, COLONNES } from './moteur.js';
 import { dessinerRobot, dessinerGloub, dessinerCristal, dessinerTir, dessinerDrone, dessinerVaisseau, dessinerDecor, arrondi } from './dessin.js';
 import { vue, PROFONDEUR } from './vue.js';
-import { jouer as son, reveillerSon, activerSon, sonActif } from './son.js';
+import { jouer as son, reveillerSon, reglerVolumes, demarrerMusique, intensiteMusique } from './son.js';
 
 const $ = (s) => document.querySelector(s);
 const CLE = 'rempart-lunaire';
@@ -20,7 +20,31 @@ function lireSauvegarde() {
 }
 const save = lireSauvegarde();
 const ecrire = () => { try { localStorage.setItem(CLE, JSON.stringify(save)); } catch { /* stockage plein ou interdit */ } };
-activerSon(save.son !== false);
+if (save.volSons == null) { save.volSons = save.son === false ? 0 : 0.8; save.volMusique = save.son === false ? 0 : 0.5; }
+reglerVolumes(save.volSons, save.volMusique);
+// Démarre le son au premier geste (les navigateurs l'exigent), avec la musique des menus.
+function eveil() { reveillerSon(); demarrerMusique(s && !s.fin ? 1 : 0); }
+addEventListener('pointerdown', eveil, { capture: true });
+addEventListener('keydown', eveil, { capture: true });
+
+// Les deux réglages de volume (accueil et pause).
+function reglagesHtml() {
+  return `<div class="reglages">
+    <label>Musique <input type="range" min="0" max="100" step="5" id="r-musique" value="${Math.round(save.volMusique * 100)}"></label>
+    <label>Bruitages <input type="range" min="0" max="100" step="5" id="r-sons" value="${Math.round(save.volSons * 100)}"></label>
+  </div>`;
+}
+function brancherReglages() {
+  const maj = () => {
+    save.volMusique = $('#r-musique').value / 100;
+    save.volSons = $('#r-sons').value / 100;
+    reglerVolumes(save.volSons, save.volMusique);
+    ecrire();
+  };
+  $('#r-musique').oninput = maj;
+  $('#r-sons').oninput = maj;
+  $('#r-sons').onchange = () => son('ramasse');
+}
 
 const gagne = (id) => !!save.niveaux[id]?.victoires;
 const ouvert = (i) => i === 0 || gagne(NIVEAUX[i - 1].id);
@@ -35,6 +59,7 @@ const emplacements = () => EMPLACEMENTS_DEPART + (save.atelier.emplacement || 0)
 // ---------- Écrans ----------
 
 function montrer(id) {
+  if (id) intensiteMusique(0);
   document.querySelectorAll('.ecran').forEach((e) => e.classList.toggle('actif', e.id === id));
   const enJeu = id === null;
   $('#hud').hidden = !enJeu;
@@ -75,13 +100,14 @@ function iconeGloub(type, taille = 64) {
 function majAccueil() {
   const n = NIVEAUX.filter((x) => gagne(x.id)).length;
   $('#accueil-resume').textContent = n ? `${n} niveau${n > 1 ? 'x' : ''} sur ${NIVEAUX.length} gagné${n > 1 ? 's' : ''} · ★ ${totalEtoiles()} · ${save.pieces} pièces de lune` : 'Chapitre 1 : la Mer de la Tranquillité.';
-  $('#b-son-accueil').textContent = `Son : ${sonActif() ? 'oui' : 'non'}`;
 }
 $('#b-jouer').onclick = () => { reveillerSon(); son('clic'); ouvrirCarte(); };
 $('#b-atelier-accueil').onclick = () => { reveillerSon(); ouvrirAtelier('accueil'); };
 $('#b-son-accueil').onclick = () => {
-  reveillerSon();
-  save.son = !sonActif(); activerSon(save.son); ecrire(); majAccueil(); son('clic');
+  son('clic');
+  fenetre(`<h2>Réglages</h2>${reglagesHtml()}<div class="boutons"><button class="btn btn-grand" id="r-ok">OK</button></div>`);
+  brancherReglages();
+  $('#r-ok').onclick = fermerFenetre;
 };
 
 // Carte.
@@ -264,7 +290,10 @@ let derniereFrame = 0;
 let finAffichee = false;
 let arrivee = 0;
 
+let dtImage = 0;
+let calmeMusique = null;
 function lancer(cartes) {
+  avanceAffichee = 0;
   const n = NIVEAUX[niveauChoisi];
   s = creerPartie(n, { cartes, ameliorations: save.atelier, graine: (Date.now() % 100000) + 1 });
   particules = []; bannieres = []; fantomes = []; sel = null; doigt = null; survol = null;
@@ -274,14 +303,18 @@ function lancer(cartes) {
   montrer(null);
   fermerFenetre();
   mettreEnPage();
+  intensiteMusique(1);
   tuto = n.id === '1-1' ? { etape: 0 } : null;
-  const c = $('#conseil');
-  if (n.conseil && !tuto) {
-    c.textContent = n.conseil; c.hidden = false;
-    clearTimeout(c._t); c._t = setTimeout(() => { c.hidden = true; }, 9000);
-  }
   verifierOrientation();
-  banniere(`${n.id} · ${n.nom}`, 2.4, '#fff');
+  if (n.conseil && !tuto) {
+    // Le conseil s'affiche avant de commencer : rien ne cache le terrain pendant la partie.
+    enPause = true;
+    fenetre(`<h2>${n.id} · ${n.nom}</h2><p class="conseil-texte">${n.conseil}</p>
+      <ul class="objectifs"><li>Gagner le niveau</li><li>Sans utiliser de drone balai</li><li>${DEFIS[n.defi[0]](n.defi[1])}</li></ul>
+      <p class="petit-aide">Astuce : un appui long sur un robot ou un Gloub affiche sa fiche.</p>
+      <div class="boutons"><button class="btn btn-grand" id="c-partir">C'est parti !</button></div>`);
+    $('#c-partir').onclick = () => { reprendre(); arrivee = performance.now(); banniere(`${n.id} · ${n.nom}`, 2.2, '#fff'); };
+  } else banniere(`${n.id} · ${n.nom}`, 2.4, '#fff');
 }
 $('#conseil').onclick = () => { $('#conseil').hidden = true; };
 $('#tourner').onclick = () => { $('#tourner').hidden = true; };
@@ -296,12 +329,12 @@ function mettreEnPage() {
   const r = Math.min(devicePixelRatio || 1, 2.5);
   cv.width = Math.round(W * r); cv.height = Math.round(H * r);
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
-  const largeur = 10.75, hauteur = 2.25 + PROFONDEUR + 0.5;
+  const largeur = 10.75, hauteur = 2.6 + PROFONDEUR + 0.5;
   const cs = Math.max(24, Math.min(W / largeur, H / hauteur));
   const ox = (W - largeur * cs) / 2;
   const total = hauteur * cs;
   const oy = Math.max(0, (H - total) / 2);
-  L = vue({ W, H, r, cs, ox, cxm: ox + cs * 5.45, fy: oy + cs * 2.25, ty: oy + cs * 0.15, th: cs * 1.15 });
+  L = vue({ W, H, r, cs, ox, cxm: ox + cs * 5.45, fy: oy + cs * 2.6, ty: oy + cs * 0.15, th: cs * 1.15 });
   // Bac des cartes.
   const n = s ? Math.max(s.cartes.length, s.tapis ? s.tapis.max : 0) : 6;
   const dispo = largeur * cs - (s?.tapis ? 0.4 : 1.2) * cs - 1.0 * cs - 1.25 * cs;
@@ -373,7 +406,7 @@ function eclats(x, y, couleur, n = 8, force = 2.5, taille = 0.06) {
 function traiterEvenements() {
   for (const e of s.evenements) {
     switch (e.type) {
-      case 'tir': son('tir', 0.06); break;
+      case 'tir': son('tir', 0.13); break;
       case 'impact':
         eclats(e.x, e.l + 0.4, e.lent ? '#bdf0ff' : e.armure ? '#ffe08a' : '#a6f07a', 4, 1.6, 0.04);
         son('impact', 0.05);
@@ -423,8 +456,11 @@ function traiterEvenements() {
       case 'alerte':
         banniere(e.boss ? 'Renforts du vaisseau !' : e.derniere ? 'Dernière vague !' : 'Une grosse vague arrive !', 3, '#ff7b5a');
         son('alerte');
+        intensiteMusique(2);
+        clearTimeout(calmeMusique);
+        if (!s.boss) calmeMusique = setTimeout(() => { if (s && !s.fin && !s.boss) intensiteMusique(1); }, 30000);
         break;
-      case 'boss': banniere('Le vaisseau-mère arrive !', 3.2, '#d6b6ff'); son('boss'); secousse = 0.6; break;
+      case 'boss': banniere('Le vaisseau-mère arrive !', 3.2, '#d6b6ff'); son('boss'); intensiteMusique(2); secousse = 0.6; break;
       case 'vise': son('vise'); break;
       case 'rayon': particule({ sorte: 'rayon', x: e.c + 0.5, y: e.l + 0.5, max: 0.45 }); secousse = 0.2; son('rayon'); break;
       case 'bossVaincu':
@@ -482,9 +518,12 @@ cv.addEventListener('pointerdown', (e) => {
   // Bac des cartes.
   for (let i = 0; i < s.cartes.length; i++) {
     if (dans(p, rectCarte(i))) {
+      const avant = sel;
       sel = sel === i ? null : i;
       doigt.carte = i;
       son('clic');
+      // Appui long : la fiche du robot.
+      doigt.appui = setTimeout(() => { if (doigt && !doigt.glisse) { sel = avant; doigt = null; ficheRobot(s.cartes[i].id); } }, 480);
       if (tuto && tuto.etape === 1 && sel !== null) tuto.etape = 2;
       return;
     }
@@ -495,8 +534,64 @@ cv.addEventListener('pointerdown', (e) => {
   if (x) { ramasser(s, x.id); if (tuto && tuto.etape === 0) tuto.etape = 1; doigt.ramasse = true; return; }
   // Case.
   const k = caseSous(p.x, p.y);
-  if (k && sel !== null) essayerPoser(k.l, k.c);
+  if (k && sel !== null) { essayerPoser(k.l, k.c); return; }
+  // Appui long sur un Gloub ou un robot : sa fiche.
+  const g = gloubSous(p);
+  const r = k && robotEn(s, k.l, k.c);
+  if (g || r) doigt.appui = setTimeout(() => { if (doigt && !doigt.glisse) { doigt = null; g ? ficheGloub(g.type) : ficheRobot(r.type); } }, 480);
 });
+cv.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (!s || s.fin || enPause) return;
+  const p = point(e);
+  for (let i = 0; i < s.cartes.length; i++) if (dans(p, rectCarte(i))) { ficheRobot(s.cartes[i].id); return; }
+  const g = gloubSous(p);
+  const k = caseSous(p.x, p.y);
+  const r = k && robotEn(s, k.l, k.c);
+  if (g) ficheGloub(g.type); else if (r) ficheRobot(r.type);
+});
+
+function gloubSous(p) {
+  let best = null, bd = Infinity;
+  for (const g of s.gloubs) {
+    const u = K(g.l + 0.5) * (g.type === 'grand' ? 1.4 : 1);
+    const d = Math.hypot(X(g.x, g.l + 0.5) - p.x, Y(g.l + 0.5) - u * 0.2 - p.y);
+    if (d < u * 0.42 && d < bd) { bd = d; best = g; }
+  }
+  return best;
+}
+
+// Fiches (le jeu se met en pause pendant la lecture).
+function ficheRobot(id) {
+  const R = statsRobot(id, save.atelier);
+  const lignes = [`Coût : <b>${R.cout}</b> cristaux`];
+  if (!s.tapis) lignes.push(`Recharge : <b>${R.recharge} s</b> entre deux poses`);
+  if (R.pv) lignes.push(`Solidité : <b>${R.pv}</b>`);
+  if (R.tir) lignes.push(`Plasma : <b>${R.tir.degats}</b> par tir${R.tir.nb === 2 ? ', deux tirs' : ''}, toutes les ${R.tir.periode} s`);
+  if (R.tir?.lent) lignes.push(`Ralentit pendant <b>${R.tir.lent} s</b>`);
+  if (R.production) lignes.push(`Fabrique <b>${R.production.valeur}</b> cristaux toutes les ${R.production.periode} s`);
+  if (R.armement) lignes.push(`Prête après <b>${R.armement} s</b>, puis <b>${R.degats}</b> de dégâts`);
+  if (R.instant) lignes.push(`<b>${R.degats}</b> de dégâts sur 3 × 3 cases`);
+  fiche(iconeRobot(id, 84), R.nom, ROBOTS[id].texte, lignes);
+}
+function ficheGloub(type) {
+  const G = GLOUBS[type];
+  const vie = G.pv + (G.armure?.pv || 0);
+  const v = G.vitesse >= 0.45 ? 'rapide' : G.vitesse >= 0.2 ? 'moyenne' : 'lente';
+  const lignes = [`Vie : <b>${vie}</b>${G.armure ? ` (dont ${G.armure.pv} de ${G.armure.type})` : ''}`, `Vitesse : <b>${v}</b>`];
+  if (G.morsure) lignes.push(`Grignote <b>${G.morsure}</b> de solidité par seconde`);
+  if (G.ecrase) lignes.push(`Écrase un robot en <b>${G.ecrase} s</b>`);
+  fiche(iconeGloub(type, 84), G.nom, G.texte, lignes);
+}
+function fiche(icone, nom, texte, lignes) {
+  const deja = enPause;
+  enPause = true;
+  fenetre(`<div class="fiche-tete"></div><h2>${nom}</h2><p>${texte}</p>
+    <ul class="fiche-stats">${lignes.map((l) => `<li>${l}</li>`).join('')}</ul>
+    <div class="boutons"><button class="btn btn-grand" id="fiche-ok">OK</button></div>`);
+  $('.fiche-tete').appendChild(icone);
+  $('#fiche-ok').onclick = () => { if (deja) fermerFenetre(); else reprendre(); };
+}
 cv.addEventListener('pointermove', (e) => {
   if (!s) return;
   const p = point(e);
@@ -511,6 +606,7 @@ cv.addEventListener('pointermove', (e) => {
   }
 });
 function finDoigt(e) {
+  if (doigt) clearTimeout(doigt.appui);
   if (!doigt || !s) { doigt = null; return; }
   const p = point(e);
   if (doigt.carte !== null && doigt.glisse && !s.fin && !enPause) {
@@ -530,7 +626,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'r') sel = sel === 'recycler' ? null : 'recycler';
 });
 
-$('#b-vitesse').onclick = () => { vitesse = vitesse === 1 ? 2 : 1; $('#b-vitesse').textContent = `×${vitesse}`; son('clic'); };
+$('#b-vitesse').onclick = () => { vitesse = vitesse === 3 ? 1 : vitesse + 1; $('#b-vitesse').textContent = `×${vitesse}`; son('clic'); };
 $('#b-pause').onclick = () => { son('clic'); pause(); };
 function pause() {
   if (!s || s.fin) return;
@@ -539,11 +635,11 @@ function pause() {
     <ul class="objectifs"><li>Gagner le niveau</li><li>Sans utiliser de drone balai</li><li>${DEFIS[s.niveau.defi[0]](s.niveau.defi[1])}</li></ul>
     <div class="boutons"><button class="btn btn-grand" id="p-reprendre">Reprendre</button>
     <button class="btn" id="p-recommencer">Recommencer</button>
-    <button class="btn btn-discret" id="p-son">Son : ${sonActif() ? 'oui' : 'non'}</button>
+    ${reglagesHtml()}
     <button class="btn btn-discret" id="p-quitter">Quitter le niveau</button></div>`);
   $('#p-reprendre').onclick = reprendre;
   $('#p-recommencer').onclick = () => { fermerFenetre(); lancer(cartesDe(s)); };
-  $('#p-son').onclick = (ev) => { save.son = !sonActif(); activerSon(save.son); ecrire(); ev.target.textContent = `Son : ${save.son ? 'oui' : 'non'}`; };
+  brancherReglages();
   $('#p-quitter').onclick = () => { fermerFenetre(); s = null; ouvrirCarte(); };
 }
 function reprendre() { enPause = false; fermerFenetre(); derniereFrame = performance.now(); }
@@ -560,6 +656,7 @@ function finDePartie() {
   $('#conseil').hidden = true;
   if (!victoire) {
     son('defaite');
+    intensiteMusique(0);
     fenetre(`<h2>Les Gloubs sont entrés !</h2><p>Ils ont atteint la base par un couloir sans drone.</p>
       <p>Astuce : pose des capteurs solaires tôt, puis au moins une tourelle dans chaque couloir.</p>
       <div class="boutons"><button class="btn btn-grand" id="f-rejouer">Réessayer</button><button class="btn" id="f-carte">Retour à la carte</button></div>`);
@@ -568,6 +665,7 @@ function finDePartie() {
     return;
   }
   son('victoire');
+  intensiteMusique(0);
   const et = etoiles(s);
   const avant = save.niveaux[n.id] || { etoiles: [false, false, false], victoires: 0 };
   const neuves = et.filter((v, k) => v && !avant.etoiles[k]).length;
@@ -677,34 +775,47 @@ function dessinerBac(t) {
   }
 }
 
-function dessinerBas() {
+// Barre d'avancement : elle se remplit de gauche à droite à mesure que les Gloubs sont vaincus.
+let avanceAffichee = 0;
+function dessinerBas(t, dt) {
   const { cs } = L;
-  const y = Y(5) + cs * 0.16;
-  const w = cs * 3.4, h = cs * 0.22;
+  const y = Y(5) + cs * 0.17;
+  const w = cs * 3.6, h = cs * 0.2;
   const x = X(9, 5) - w;
+  avanceAffichee += (avancement(s) - avanceAffichee) * Math.min(1, dt * 4);
+  const a = avanceAffichee;
   ctx.fillStyle = 'rgba(10,14,34,.8)';
-  arrondi(ctx, x - cs * 0.1, y - cs * 0.04, w + cs * 0.2, h + cs * 0.08, cs * 0.12); ctx.fill();
+  arrondi(ctx, x - cs * 0.12, y - cs * 0.06, w + cs * 0.24, h + cs * 0.12, cs * 0.12); ctx.fill();
   ctx.fillStyle = '#323a62';
   arrondi(ctx, x, y, w, h, h / 2); ctx.fill();
-  const a = avancement(s);
-  // La barre se remplit de droite à gauche, comme l'avancée des Gloubs.
+  const g = ctx.createLinearGradient(x, 0, x + w, 0);
+  g.addColorStop(0, '#4fae3a'); g.addColorStop(1, '#a6f07a');
+  ctx.fillStyle = g;
+  if (a > 0.005) { arrondi(ctx, x, y, Math.max(h, w * a), h, h / 2); ctx.fill(); }
+  // Drapeaux : rouge = grosse vague à venir, orange = passée ; violet = le vaisseau-mère.
+  for (const d of drapeaux(s)) {
+    const fx = x + w * d.pos;
+    ctx.fillStyle = d.boss ? '#c58bff' : d.passe ? '#ffb347' : '#ff6b5a';
+    ctx.fillRect(fx - 1, y - h * 1.1, 2, h * 2);
+    ctx.beginPath(); ctx.moveTo(fx + 1, y - h * 1.1); ctx.lineTo(fx + h * 1.1, y - h * 0.7); ctx.lineTo(fx + 1, y - h * 0.3); ctx.fill();
+  }
+  // Une tête de Gloub au bout du remplissage.
+  const tx = x + w * a, ty = y + h / 2;
   ctx.fillStyle = '#7ed957';
-  arrondi(ctx, x + w * (1 - a), y, Math.max(h, w * a), h, h / 2); ctx.fill();
-  // Drapeaux des grosses vagues.
-  const n = s.vagues.length + (s.niveau.boss ? 2 : 0);
-  s.vagues.forEach((v, k) => {
-    if (!v.grosse) return;
-    const fx = x + w * (1 - (k + 1) / n);
-    ctx.fillStyle = k < s.vague ? '#ffb347' : '#ff6b5a';
-    ctx.fillRect(fx, y - h * 0.9, 2, h * 1.6);
-    ctx.beginPath(); ctx.moveTo(fx + 2, y - h * 0.9); ctx.lineTo(fx + h * 0.9, y - h * 0.55); ctx.lineTo(fx + 2, y - h * 0.2); ctx.fill();
-  });
+  ctx.beginPath(); ctx.arc(tx, ty, h * 0.85, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#2d6b22'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(tx - h * 0.3, ty - h * 0.15, h * 0.28, 0, Math.PI * 2); ctx.arc(tx + h * 0.25, ty - h * 0.15, h * 0.22, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1b1e2b';
+  ctx.beginPath(); ctx.arc(tx - h * 0.38, ty - h * 0.12, h * 0.13, 0, Math.PI * 2); ctx.arc(tx + h * 0.18, ty - h * 0.12, h * 0.11, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#dfe6ff';
   ctx.font = `700 ${Math.round(cs * 0.19)}px "Trebuchet MS", sans-serif`;
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-  ctx.fillText(`${s.niveau.id} · ${s.niveau.nom}`, x - cs * 0.2, y + h / 2);
-  // Drones restants.
+  ctx.fillText(`${s.niveau.id} · ${s.niveau.nom}`, x - cs * 0.25, y + h / 2);
+  // Drones restants, à gauche de la barre.
+  const reste = s.drones.filter(Boolean).length;
   ctx.textAlign = 'left';
+  ctx.fillText(`Drones : ${reste}`, X(0, 5), y + h / 2);
 }
 
 function dessinerPartie(t) {
@@ -764,6 +875,7 @@ function dessinerPartie(t) {
     for (const r of s.robots) {
       if (r.l !== l) continue;
       const o = { t: s.t, phase: r.id, recul: r.recul, mordu: r.mordu, sante: r.pv / r.pvMax };
+      if (s.fin === 'victoire') o.saute = Math.abs(Math.sin(t * 6 + r.id)) * K(r.l + 0.5) * 0.22;
       if (r.type === 'mine') o.arme = Math.min(1, (s.t - r.ne) / r.R.armement);
       if (r.type === 'capteur') o.pret = 1 - r.prod / r.R.production.periode;
       const apparition = Math.min(1, (s.t - r.ne) / 0.2);
@@ -788,6 +900,7 @@ function dessinerPartie(t) {
       };
       const vt = s.t * (o.lent ? 0.5 : 1);
       dessinerGloub(ctx, g, X(g.x, l + 0.5), Y(l + 0.5), K(l + 0.5), vt, o);
+      if (g.mange && !enPause && Math.random() < dtImage * 5) eclats(g.x - 0.45, l + 0.45, '#c9d3e6', 2, 1.3, 0.035);
       if (G.ecrase && g.ecrase > 0) {
         ctx.fillStyle = 'rgba(255,80,60,.8)';
         ctx.fillRect(X(g.x - 0.3, l + 0.02), Y(l + 0.02), K(l) * 0.6 * (g.ecrase / G.ecrase), K(l) * 0.05);
@@ -828,7 +941,7 @@ function dessinerPartie(t) {
   }
 
   dessinerBac(t);
-  dessinerBas();
+  dessinerBas(t, dtImage);
 
   // Carte en main qui suit le doigt.
   if (doigt && doigt.carte !== null && doigt.glisse && s.cartes[doigt.carte]) {
@@ -970,6 +1083,7 @@ function boucle(now) {
   if (!s || !L) { derniereFrame = now; return; }
   const dt = Math.min(0.1, (now - derniereFrame) / 1000);
   derniereFrame = now;
+  dtImage = dt;
   if (!enPause && !s.fin) {
     // Petite pause d'arrivée pour lire le nom du niveau.
     if (now - arrivee > 400) avancer(s, dt * vitesse);

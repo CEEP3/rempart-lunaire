@@ -48,6 +48,8 @@ await p.waitForSelector('#choix.actif');
 await p.screenshot({ path: `${CAPT}/4-preparation.png` });
 await p.click('#b-partir');
 await p.waitForTimeout(300);
+await p.screenshot({ path: `${CAPT}/4b-conseil.png` });
+await p.click('#c-partir');
 
 // Une partie en cours, avec du monde sur le terrain, en interaction réelle (clics).
 await p.evaluate(async () => {
@@ -78,6 +80,13 @@ console.log('robots posés à la main :', nb);
 if (nb < 7) erreurs.push(`poses à la main : ${nb}`);
 await p.screenshot({ path: `${CAPT}/5-partie.png` });
 
+// Appui long sur une carte : la fiche du robot (le jeu se met en pause).
+const k2 = carte(1);
+await p.mouse.move(k2.x, k2.y); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up();
+await p.waitForSelector('#fiche-ok', { timeout: 3000 });
+await p.screenshot({ path: `${CAPT}/5b-fiche.png` });
+await p.click('#fiche-ok');
+
 // Pause puis atelier.
 await p.click('#b-pause');
 await p.screenshot({ path: `${CAPT}/6-pause.png` });
@@ -92,8 +101,11 @@ console.log('pièces après achat :', pieces);
 // Téléphone en paysage, et le boss.
 await p.setViewportSize({ width: 740, height: 360 });
 await p.click('#b-atelier-retour');
+await p.evaluate(() => document.querySelector('#carte.actif #b-carte-retour'))
+
 await p.evaluate(async () => {
   window.__rempart.lancerNiveau(9, ['capteur', 'tourelle', 'mur', 'mine', 'cryo', 'double']);
+  document.querySelector('#c-partir')?.click();
   const M = await import('./js/moteur.js');
   const s = window.__rempart.etat;
   s.energie = 5000;

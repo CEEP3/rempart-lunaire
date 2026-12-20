@@ -165,3 +165,16 @@ h1 span { background: linear-gradient(180deg, #ffd27a, #ff9a2e); -webkit-backgro
   .niveau .nom { display: none; }
   .barre { padding: 6px 10px; }
 }
+
+/* Réglages du son */
+.reglages { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 4px; text-align: left; }
+.reglages label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; }
+.reglages input[type=range] { flex: 1; max-width: 220px; accent-color: var(--accent); height: 28px; }
+
+/* Fiches des robots et des Gloubs */
+.fiche-tete { display: flex; justify-content: center; }
+.fiche-stats { list-style: none; padding: 10px 14px; margin: 10px 0 0; text-align: left; background: rgba(255,255,255,.05); border-radius: 12px; font-size: .95em; }
+.fiche-stats li { padding: 3px 0; }
+.fiche-stats b { color: var(--accent2); }
+.conseil-texte { color: var(--texte) !important; font-size: 1.05em; }
+.petit-aide { font-size: .82em; }
