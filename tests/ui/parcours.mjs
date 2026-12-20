@@ -56,19 +56,22 @@ await p.evaluate(async () => {
   s.energie = 2000;
   for (let i = 0; i < 260; i++) M.avancer(s, 0.25);
 });
-const L = await p.evaluate(() => { const L = window.__rempart.L(); return { fx: L.fx, fy: L.fy, cs: L.cs, cx0: L.cx0, cw: L.cw, ty: L.ty, th: L.th }; });
+const L = await p.evaluate(() => { const L = window.__rempart.L(); return { cs: L.cs, cx0: L.cx0, cw: L.cw, ty: L.ty, th: L.th }; });
+const caseEcran = (l, c) => p.evaluate(([l, c]) => { const L = window.__rempart.L(); return { x: L.X(c + 0.5, l + 0.5), y: L.Y(l + 0.5) }; }, [l, c]);
 const carte = (i) => ({ x: L.cx0 + i * (L.cw + L.cs * 0.06) + L.cw / 2, y: L.ty + L.th / 2 });
 for (const [i, l, c] of [[0, 0, 0], [1, 0, 1], [1, 1, 1], [2, 2, 6], [1, 3, 2], [0, 4, 0], [1, 4, 1]]) {
   const k = carte(i);
   await p.evaluate(() => { const s = window.__rempart.etat; s.cartes.forEach((c) => (c.attente = 0)); s.cristaux.length = 0; });
   await p.mouse.click(k.x, k.y);
-  await p.mouse.click(L.fx + (c + 0.5) * L.cs, L.fy + (l + 0.5) * L.cs);
+  const q = await caseEcran(l, c);
+  await p.mouse.click(q.x, q.y);
 }
 // Glisser une carte sur une case.
 await p.evaluate(() => { const s = window.__rempart.etat; s.cartes.forEach((c) => (c.attente = 0)); s.cristaux.length = 0; });
 const k = carte(1);
 await p.mouse.move(k.x, k.y); await p.mouse.down();
-await p.mouse.move(L.fx + 2.5 * L.cs, L.fy + 1.5 * L.cs, { steps: 6 }); await p.mouse.up();
+const q2 = await caseEcran(1, 2);
+await p.mouse.move(q2.x, q2.y, { steps: 6 }); await p.mouse.up();
 await p.waitForTimeout(1500);
 const nb = await p.evaluate(() => window.__rempart.etat.robots.length);
 console.log('robots posés à la main :', nb);
