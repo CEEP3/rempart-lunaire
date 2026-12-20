@@ -3,6 +3,7 @@
 import { ROBOTS, GLOUBS, NIVEAUX, CHAPITRES, ATELIER, GAINS, DEFIS, EMPLACEMENTS_DEPART } from './donnees.js';
 import { creerPartie, avancer, poser, peutPoser, recycler, ramasser, robotEn, etoiles, avancement, COLONNES } from './moteur.js';
 import { dessinerRobot, dessinerGloub, dessinerCristal, dessinerTir, dessinerDrone, dessinerVaisseau, dessinerDecor, arrondi } from './dessin.js';
+import { vue, PROFONDEUR } from './vue.js';
 import { jouer as son, reveillerSon, activerSon, sonActif } from './son.js';
 
 const $ = (s) => document.querySelector(s);
@@ -295,12 +296,12 @@ function mettreEnPage() {
   const r = Math.min(devicePixelRatio || 1, 2.5);
   cv.width = Math.round(W * r); cv.height = Math.round(H * r);
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
-  const largeur = 10.75, hauteur = 5 + 1.5 + 0.45;
+  const largeur = 10.75, hauteur = 2.25 + PROFONDEUR + 0.5;
   const cs = Math.max(24, Math.min(W / largeur, H / hauteur));
   const ox = (W - largeur * cs) / 2;
   const total = hauteur * cs;
   const oy = Math.max(0, (H - total) / 2);
-  L = { W, H, r, cs, ox, fx: ox + cs * 0.95, fy: oy + cs * 1.5, ty: oy + cs * 0.15, th: cs * 1.15 };
+  L = vue({ W, H, r, cs, ox, cxm: ox + cs * 5.45, fy: oy + cs * 2.25, ty: oy + cs * 0.15, th: cs * 1.15 });
   // Bac des cartes.
   const n = s ? Math.max(s.cartes.length, s.tapis ? s.tapis.max : 0) : 6;
   const dispo = largeur * cs - (s?.tapis ? 0.4 : 1.2) * cs - 1.0 * cs - 1.25 * cs;
@@ -329,11 +330,21 @@ function iconeCarte(type) {
   return iconesCartes[type];
 }
 
-const X = (x) => L.fx + x * L.cs;
-const Y = (y) => L.fy + y * L.cs;
+// Vue en perspective : le fond du terrain (ligne 0) est plus petit que le devant (ligne 5).
+const X = (x, y = 2.5) => L.X(x, y);
+const Y = (y) => L.Y(y);
+const K = (y) => L.K(y); // taille d'une case à cette profondeur
+
+// Chemin d'un quadrilatère de cases (colonnes c0..c1, lignes l0..l1).
+function quad(c0, l0, c1, l1) {
+  ctx.beginPath();
+  ctx.moveTo(X(c0, l0), Y(l0)); ctx.lineTo(X(c1, l0), Y(l0));
+  ctx.lineTo(X(c1, l1), Y(l1)); ctx.lineTo(X(c0, l1), Y(l1)); ctx.closePath();
+}
 
 function caseSous(px, py) {
-  const c = Math.floor((px - L.fx) / L.cs), l = Math.floor((py - L.fy) / L.cs);
+  const k = L.inverse(px, py);
+  const c = Math.floor(k.x), l = Math.floor(k.y);
   if (c < 0 || c >= COLONNES || l < 0 || l > 4) return null;
   return { l, c };
 }
@@ -440,7 +451,7 @@ function point(e) {
 function cristalSous(p, marge = 0.48) {
   let best = null, bd = marge * L.cs;
   for (const x of s.cristaux) {
-    const d = Math.hypot(X(x.x) - p.x, Y(x.y) - p.y);
+    const d = Math.hypot(X(x.x, x.y) - p.x, Y(x.y) - p.y);
     if (d < bd) { bd = d; best = x; }
   }
   return best;
@@ -598,7 +609,7 @@ function cartesDe(p) {
 function dessinerBac(t) {
   const { cs } = L;
   // Fond du bac.
-  ctx.fillStyle = 'rgba(12,17,42,.82)';
+  ctx.fillStyle = 'rgba(12,17,42,.62)';
   arrondi(ctx, L.ox, L.ty - cs * 0.08, 10.75 * cs, L.th + cs * 0.16, cs * 0.2); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 2; ctx.stroke();
   if (!s.tapis) {
@@ -668,9 +679,9 @@ function dessinerBac(t) {
 
 function dessinerBas() {
   const { cs } = L;
-  const y = L.fy + 5 * cs + cs * 0.12;
+  const y = Y(5) + cs * 0.16;
   const w = cs * 3.4, h = cs * 0.22;
-  const x = L.fx + 9 * cs - w;
+  const x = X(9, 5) - w;
   ctx.fillStyle = 'rgba(10,14,34,.8)';
   arrondi(ctx, x - cs * 0.1, y - cs * 0.04, w + cs * 0.2, h + cs * 0.08, cs * 0.12); ctx.fill();
   ctx.fillStyle = '#323a62';
@@ -706,7 +717,7 @@ function dessinerPartie(t) {
   // Cratères (sous tout le reste).
   for (const p of particules) if (p.sorte === 'cratere') {
     ctx.fillStyle = `rgba(40,36,34,${0.45 * (1 - p.vie / p.max)})`;
-    ctx.beginPath(); ctx.ellipse(X(p.x), Y(p.y), cs * 0.9, cs * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(X(p.x, p.y), Y(p.y), K(p.y) * 0.9, K(p.y) * 0.4, 0, 0, Math.PI * 2); ctx.fill();
   }
 
   // Case visée.
@@ -714,16 +725,16 @@ function dessinerPartie(t) {
   if (visee && s.niveau.lignes.includes(visee.l)) {
     const ok = sel === 'recycler' ? !!robotEn(s, visee.l, visee.c) : peutPoser(s, sel, visee.l, visee.c) === null;
     ctx.fillStyle = ok ? 'rgba(255,255,255,.22)' : 'rgba(255,90,90,.22)';
-    ctx.fillRect(X(visee.c), Y(visee.l), cs, cs);
+    quad(visee.c, visee.l, visee.c + 1, visee.l + 1); ctx.fill();
     if (ok && typeof sel === 'number' && ROBOTS[s.cartes[sel]?.id]?.instant) {
       ctx.strokeStyle = 'rgba(255,170,60,.8)'; ctx.lineWidth = 3;
-      ctx.strokeRect(X(visee.c - 1), Y(visee.l - 1), cs * 3, cs * 3);
+      quad(visee.c - 1, Math.max(0, visee.l - 1), visee.c + 2, Math.min(5, visee.l + 2)); ctx.stroke();
     }
   }
   // Tutoriel : couloir en surbrillance.
   if (tuto && tuto.etape === 2) {
     ctx.fillStyle = `rgba(255,214,90,${0.12 + 0.1 * Math.sin(t * 5)})`;
-    ctx.fillRect(X(0), Y(2), cs * 4, cs);
+    quad(0, 2, 4, 3); ctx.fill();
   }
 
   // Rayon du vaisseau : cible.
@@ -731,22 +742,21 @@ function dessinerPartie(t) {
     const v = s.boss.vise;
     const cl = Math.sin(t * 18) > 0;
     ctx.strokeStyle = cl ? '#ff4d4d' : '#ffb3b3'; ctx.lineWidth = 3;
-    const cx = X(v.c + 0.5), cy = Y(v.l + 0.5);
-    ctx.beginPath(); ctx.arc(cx, cy, cs * 0.42, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx - cs * 0.55, cy); ctx.lineTo(cx + cs * 0.55, cy); ctx.moveTo(cx, cy - cs * 0.55); ctx.lineTo(cx, cy + cs * 0.55); ctx.stroke();
+    const cx = X(v.c + 0.5, v.l + 0.5), cy = Y(v.l + 0.5), u = K(v.l + 0.5);
+    ctx.beginPath(); ctx.ellipse(cx, cy, u * 0.42, u * 0.34, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - u * 0.55, cy); ctx.lineTo(cx + u * 0.55, cy); ctx.moveTo(cx, cy - u * 0.45); ctx.lineTo(cx, cy + u * 0.45); ctx.stroke();
   }
 
   // Drones de la base.
   for (let l = 0; l < 5; l++) {
-    if (s.drones[l]) dessinerDrone(ctx, L.fx - cs * 0.48, Y(l + 0.5), cs, t, false);
+    if (s.drones[l]) dessinerDrone(ctx, X(-0.5, l + 0.5), Y(l + 0.5), K(l + 0.5), t, false);
   }
-  for (const e of s.effets) if (e.type === 'drone') dessinerDrone(ctx, X(e.x), Y(e.l + 0.5), cs * 1.2, t, true);
+  for (const e of s.effets) if (e.type === 'drone') dessinerDrone(ctx, X(e.x, e.l + 0.5), Y(e.l + 0.5), K(e.l + 0.5) * 1.2, t, true);
 
   // Vaisseau-mère.
   if (s.boss && s.boss.pv > 0) {
     const entree = Math.min(1, (s.t - s.boss.arrive) / 2);
-    const vx = X(10.35 + (1 - entree) * 2.5);
-    if (s.boss.pv > 0) dessinerVaisseau(ctx, vx, Y(2.5), cs, cs * 5.2, t, s.boss.pv / s.boss.pvMax);
+    dessinerVaisseau(ctx, X(10.35, 1.2), Y(1.2) - cs * 1.05 - (1 - entree) * cs * 3, cs * 1.05, t, s.boss.pv / s.boss.pvMax);
   }
 
   // Robots et Gloubs, ligne par ligne (de haut en bas pour le chevauchement).
@@ -758,12 +768,13 @@ function dessinerPartie(t) {
       if (r.type === 'capteur') o.pret = 1 - r.prod / r.R.production.periode;
       const apparition = Math.min(1, (s.t - r.ne) / 0.2);
       ctx.save();
-      if (apparition < 1) { ctx.translate(X(r.c + 0.5), Y(r.l + 0.5)); ctx.scale(apparition, apparition); ctx.translate(-X(r.c + 0.5), -Y(r.l + 0.5)); }
-      dessinerRobot(ctx, r.type, X(r.c + 0.5), Y(r.l + 0.5), cs, o);
+      const rx = X(r.c + 0.5, r.l + 0.5), ry = Y(r.l + 0.5), u = K(r.l + 0.5);
+      if (apparition < 1) { ctx.translate(rx, ry); ctx.scale(apparition, apparition); ctx.translate(-rx, -ry); }
+      dessinerRobot(ctx, r.type, rx, ry, u, o);
       ctx.restore();
       if (r.pv < r.pvMax && r.type !== 'mur' && r.type !== 'mine') {
-        ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(X(r.c + 0.2), Y(r.l + 0.93), cs * 0.6, cs * 0.05);
-        ctx.fillStyle = '#ff7b6b'; ctx.fillRect(X(r.c + 0.2), Y(r.l + 0.93), cs * 0.6 * Math.max(0, r.pv / r.pvMax), cs * 0.05);
+        ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(rx - u * 0.3, ry + u * 0.42, u * 0.6, u * 0.05);
+        ctx.fillStyle = '#ff7b6b'; ctx.fillRect(rx - u * 0.3, ry + u * 0.42, u * 0.6 * Math.max(0, r.pv / r.pvMax), u * 0.05);
       }
     }
     const gl = s.gloubs.filter((g) => g.l === l).sort((a, b) => b.x - a.x);
@@ -776,10 +787,10 @@ function dessinerPartie(t) {
         immobile: !!g.mange || s.t < g.etourdi,
       };
       const vt = s.t * (o.lent ? 0.5 : 1);
-      dessinerGloub(ctx, g, X(g.x), Y(l + 0.5), cs, vt, o);
+      dessinerGloub(ctx, g, X(g.x, l + 0.5), Y(l + 0.5), K(l + 0.5), vt, o);
       if (G.ecrase && g.ecrase > 0) {
         ctx.fillStyle = 'rgba(255,80,60,.8)';
-        ctx.fillRect(X(g.x - 0.3), Y(l + 0.02), cs * 0.6 * (g.ecrase / G.ecrase), cs * 0.05);
+        ctx.fillRect(X(g.x - 0.3, l + 0.02), Y(l + 0.02), K(l) * 0.6 * (g.ecrase / G.ecrase), K(l) * 0.05);
       }
     }
     for (const f of fantomes) {
@@ -787,22 +798,22 @@ function dessinerPartie(t) {
       const a = 1 - (s.t - f.debut) / 0.35;
       if (a <= 0) continue;
       ctx.save();
-      ctx.translate(X(f.x), Y(l + 0.8));
+      ctx.translate(X(f.x, l + 0.8), Y(l + 0.8));
       ctx.scale(1 + (1 - a) * 0.4, a);
-      ctx.translate(-X(f.x), -Y(l + 0.8));
-      dessinerGloub(ctx, f.g, X(f.x), Y(l + 0.5), cs, s.t, { alpha: a, immobile: true });
+      ctx.translate(-X(f.x, l + 0.8), -Y(l + 0.8));
+      dessinerGloub(ctx, f.g, X(f.x, l + 0.5), Y(l + 0.5), K(l + 0.5), s.t, { alpha: a, immobile: true });
       ctx.restore();
     }
   }
   fantomes = fantomes.filter((f) => s.t - f.debut < 0.4);
 
   // Tirs.
-  for (const b of s.tirs) dessinerTir(ctx, X(b.x), Y(b.l + 0.42), cs, b.sorte);
+  for (const b of s.tirs) dessinerTir(ctx, X(b.x, b.l + 0.5), Y(b.l + 0.5) - K(b.l + 0.5) * 0.08, K(b.l + 0.5), b.sorte);
 
   // Cristaux.
   for (const x of s.cristaux) {
     const fin = x.vie > 8 ? (Math.sin(t * 20) > 0 ? 1 : 0.35) : 1;
-    dessinerCristal(ctx, X(x.x), Y(x.y), cs, t + x.id, fin);
+    dessinerCristal(ctx, X(x.x, x.y), Y(x.y), K(x.y), t + x.id, fin);
   }
 
   // Particules.
@@ -810,7 +821,7 @@ function dessinerPartie(t) {
 
   // Barre de vie du vaisseau.
   if (s.boss && s.boss.pv > 0) {
-    const w = cs * 5, x = L.fx + cs * 2, y = L.fy - cs * 0.17;
+    const w = cs * 5, x = L.cxm - cs * 2.5, y = L.fy - cs * 0.42;
     ctx.fillStyle = 'rgba(10,10,30,.8)'; arrondi(ctx, x - 4, y - 4, w + 8, cs * 0.16 + 8, 8); ctx.fill();
     ctx.fillStyle = '#4a2f7a'; ctx.fillRect(x, y, w, cs * 0.16);
     ctx.fillStyle = '#c58bff'; ctx.fillRect(x, y, w * s.boss.pv / s.boss.pvMax, cs * 0.16);
@@ -837,7 +848,7 @@ function dessinerPartie(t) {
     const sc = p < 0.12 ? 0.7 + 0.3 * (p / 0.12) : 1;
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.translate(L.fx + cs * 4.5, L.fy + cs * (1.8 + k * 0.75));
+    ctx.translate(L.cxm, L.fy + cs * (1.6 + k * 0.75));
     ctx.scale(sc, sc);
     ctx.font = `900 ${Math.round(cs * 0.5)}px "Trebuchet MS", sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -856,41 +867,41 @@ function dessinerParticule(p, t) {
     case 'goutte':
       ctx.fillStyle = p.couleur;
       ctx.globalAlpha = 1 - f;
-      ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), cs * p.taille, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(X(p.x, p.y), Y(p.y), K(p.y) * p.taille, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
       break;
     case 'onde':
       ctx.strokeStyle = p.couleur; ctx.globalAlpha = 1 - f; ctx.lineWidth = cs * 0.05;
-      ctx.beginPath(); ctx.ellipse(X(p.x), Y(p.y), cs * p.r * (0.3 + f), cs * p.r * (0.15 + f * 0.5), 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(X(p.x, p.y), Y(p.y), K(p.y) * p.r * (0.3 + f), K(p.y) * p.r * (0.15 + f * 0.5), 0, 0, Math.PI * 2); ctx.stroke();
       ctx.globalAlpha = 1;
       break;
     case 'boum': {
-      const r = cs * p.r * (0.3 + f * 0.9);
-      const g = ctx.createRadialGradient(X(p.x), Y(p.y), 0, X(p.x), Y(p.y), r);
+      const r = K(p.y) * p.r * (0.3 + f * 0.9);
+      const g = ctx.createRadialGradient(X(p.x, p.y), Y(p.y), 0, X(p.x, p.y), Y(p.y), r);
       g.addColorStop(0, `rgba(255,255,220,${1 - f})`); g.addColorStop(0.4, `rgba(255,170,60,${0.9 * (1 - f)})`); g.addColorStop(1, 'rgba(255,80,40,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X(p.x, p.y), Y(p.y), r, 0, Math.PI * 2); ctx.fill();
       break;
     }
     case 'chute': {
       // Météore qui tombe du ciel vers la case.
-      const x = X(p.x + (1 - f) * 2.2), y = Y(p.y - (1 - f) * 4.5);
+      const x = X(p.x + (1 - f) * 2.2, p.y), y = Y(p.y) - (1 - f) * cs * 4.5;
       ctx.save();
       ctx.translate(x, y);
       dessinerRobot(ctx, 'meteore', 0, 0, cs * 1.4, { t });
       ctx.restore();
       ctx.strokeStyle = 'rgba(255,90,60,.6)'; ctx.lineWidth = 2;
-      ctx.strokeRect(X(Math.floor(p.x) - 1), Y(Math.floor(p.y) - 1), cs * 3, cs * 3);
+      quad(Math.floor(p.x) - 1, Math.max(0, Math.floor(p.y) - 1), Math.floor(p.x) + 2, Math.min(5, Math.floor(p.y) + 2)); ctx.stroke();
       break;
     }
     case 'rayon': {
       ctx.strokeStyle = `rgba(255,90,90,${1 - f})`; ctx.lineWidth = cs * 0.25 * (1 - f);
-      ctx.beginPath(); ctx.moveTo(X(9.6), Y(2.5)); ctx.lineTo(X(p.x), Y(p.y)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X(10.35, 1.2), Y(1.2) - cs * 0.95); ctx.lineTo(X(p.x, p.y), Y(p.y)); ctx.stroke();
       ctx.strokeStyle = `rgba(255,255,255,${1 - f})`; ctx.lineWidth = cs * 0.07 * (1 - f); ctx.stroke();
       break;
     }
     case 'piece': {
       ctx.save();
-      ctx.translate(X(p.x), Y(p.y));
+      ctx.translate(X(p.x, p.y), Y(p.y));
       ctx.rotate(p.rot);
       ctx.globalAlpha = 1 - f;
       ctx.fillStyle = p.piece === 'casque' ? '#ffb02e' : p.piece === 'bouclier' ? '#b8c2d8' : '#ff8fc7';
@@ -903,13 +914,13 @@ function dessinerParticule(p, t) {
       // Le cristal ramassé file vers la réserve.
       const tx = L.ox + cs * 0.65, ty = L.ty + L.th * 0.36;
       const e = f * f;
-      const x = X(p.x) + (tx - X(p.x)) * e, y = Y(p.y) + (ty - Y(p.y)) * e;
-      dessinerCristal(ctx, x, y, cs * (1 - f * 0.4), t, 1 - f * 0.3);
+      const x = X(p.x, p.y) + (tx - X(p.x, p.y)) * e, y = Y(p.y) + (ty - Y(p.y)) * e;
+      dessinerCristal(ctx, x, y, K(p.y) * (1 - f * 0.4), t, 1 - f * 0.3);
       if (f < 0.6) {
         ctx.fillStyle = '#c9fbff';
         ctx.font = `800 ${Math.round(cs * 0.22)}px "Trebuchet MS", sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillText(`+${p.valeur}`, X(p.x), Y(p.y) - cs * (0.3 + f * 0.5));
+        ctx.fillText(`+${p.valeur}`, X(p.x, p.y), Y(p.y) - cs * (0.3 + f * 0.5));
       }
       break;
     }
@@ -941,13 +952,13 @@ function dessinerTuto(t) {
   const { cs } = L;
   if (tuto.etape === 0) {
     const x = s.cristaux.find((c) => c.y >= c.sol - 0.5);
-    if (x) fleche(X(x.x), Y(x.y) - cs * 0.1, 'Touche le cristal', t);
+    if (x) fleche(X(x.x, x.y), Y(x.y) - cs * 0.1, 'Touche le cristal', t);
     else if (s.energie >= 100) tuto.etape = 1;
   } else if (tuto.etape === 1) {
     if (s.energie >= 100) { const r = rectCarte(0); fleche(r.x + r.w / 2, r.y + r.h + cs * 0.65, 'Choisis la tourelle', t); }
-    else { const x = s.cristaux.find((c) => c.y >= c.sol - 0.5); if (x) fleche(X(x.x), Y(x.y) - cs * 0.1, 'Ramasse encore des cristaux', t); }
+    else { const x = s.cristaux.find((c) => c.y >= c.sol - 0.5); if (x) fleche(X(x.x, x.y), Y(x.y) - cs * 0.1, 'Ramasse encore des cristaux', t); }
   } else if (tuto.etape === 2) {
-    fleche(X(1.5), Y(2.2), 'Pose-la dans le couloir', t);
+    fleche(X(1.5, 2.2), Y(2.2), 'Pose-la dans le couloir', t);
   } else if (tuto.etape === 3) {
     tuto.etape = 4; tuto.fin = t + 5;
     banniere('Bravo ! Les Gloubs arrivent par la droite.', 3.5, '#7ed957');

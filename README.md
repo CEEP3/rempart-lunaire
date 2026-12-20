@@ -36,6 +36,7 @@ fabriqués par WebAudio.
 | `js/donnees.js` | Robots, Gloubs, niveaux, défis, atelier : **pour équilibrer, on ne touche qu'ici**. |
 | `js/moteur.js` | Le moteur sans affichage : pas fixe de 1/30 s, hasard à graine (même graine = même partie). |
 | `js/dessin.js` | Les dessins (robots, Gloubs, cristaux, décor, vaisseau). |
+| `js/vue.js` | La vue en perspective : passe des cases du jeu aux pixels de l'écran, et inversement. |
 | `js/jeu.js` | L'application : écrans, commandes, sauvegarde (`localStorage`, clé `rempart-lunaire`), effets. |
 | `js/son.js` | Les sons. |
 
