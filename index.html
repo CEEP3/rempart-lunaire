@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Rempart lunaire</title>
+  <meta name="description" content="Défends la base lunaire contre les Gloubs, couloir par couloir, avec tes robots.">
+  <meta name="theme-color" content="#0b1028">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="terrain" aria-label="Terrain de jeu"></canvas>
+
+  <!-- Accueil -->
+  <section id="accueil" class="ecran actif">
+    <canvas id="scene-accueil" aria-hidden="true"></canvas>
+    <div class="accueil-contenu">
+      <h1>Rempart <span>lunaire</span></h1>
+      <p class="sous-titre">Les Gloubs débarquent sur la Lune. Pose tes robots, protège la base !</p>
+      <div class="boutons">
+        <button class="btn btn-grand" id="b-jouer">Jouer</button>
+        <button class="btn" id="b-atelier-accueil">Atelier</button>
+        <button class="btn btn-discret" id="b-son-accueil">Son : oui</button>
+      </div>
+      <p class="petit" id="accueil-resume"></p>
+    </div>
+  </section>
+
+  <!-- Carte du chapitre -->
+  <section id="carte" class="ecran">
+    <header class="barre">
+      <button class="btn btn-discret" id="b-carte-retour" aria-label="Retour">←</button>
+      <div class="titre-barre"><b id="carte-titre">Chapitre 1</b><small id="carte-texte"></small></div>
+      <div class="compteurs"><span class="etoiles-tot" id="carte-etoiles">★ 0</span><span class="pieces" id="carte-pieces">0</span></div>
+      <button class="btn" id="b-atelier">Atelier</button>
+    </header>
+    <nav class="chapitres" id="chapitres"></nav>
+    <div class="niveaux" id="niveaux"></div>
+  </section>
+
+  <!-- Préparation : choix des cartes -->
+  <section id="choix" class="ecran">
+    <header class="barre">
+      <button class="btn btn-discret" id="b-choix-retour" aria-label="Retour">←</button>
+      <div class="titre-barre"><b id="choix-titre"></b><small id="choix-defi"></small></div>
+    </header>
+    <div class="choix-corps">
+      <div class="bloc">
+        <h3>Les Gloubs de ce niveau</h3>
+        <div class="gloubs-niveau" id="choix-gloubs"></div>
+        <p class="nouveau" id="choix-nouveau" hidden></p>
+      </div>
+      <div class="bloc">
+        <h3>Tes robots <small id="choix-places"></small></h3>
+        <div class="cartes-choix" id="choix-cartes"></div>
+        <p class="description" id="choix-description">Touche un robot pour le prendre ou le reposer.</p>
+      </div>
+    </div>
+    <div class="choix-pied"><button class="btn btn-grand" id="b-partir">C'est parti !</button></div>
+  </section>
+
+  <!-- Atelier -->
+  <section id="atelier" class="ecran">
+    <header class="barre">
+      <button class="btn btn-discret" id="b-atelier-retour" aria-label="Retour">←</button>
+      <div class="titre-barre"><b>L'atelier</b><small>Améliore tes robots avec les pièces de lune gagnées en mission.</small></div>
+      <div class="compteurs"><span class="pieces" id="atelier-pieces">0</span></div>
+    </header>
+    <div class="atelier-liste" id="atelier-liste"></div>
+  </section>
+
+  <!-- En jeu -->
+  <div id="hud" hidden>
+    <button class="btn-rond" id="b-vitesse" aria-label="Vitesse">×1</button>
+    <button class="btn-rond" id="b-pause" aria-label="Pause">❚❚</button>
+  </div>
+  <div id="conseil" class="bulle" hidden></div>
+  <div id="tourner" class="bulle" hidden>Tourne ton téléphone pour mieux voir le terrain.</div>
+
+  <!-- Fenêtres -->
+  <div id="fenetre" class="fenetre" hidden>
+    <div class="fenetre-boite" id="fenetre-boite"></div>
+  </div>
+
+  <script type="module" src="js/jeu.js"></script>
+</body>
+</html>
