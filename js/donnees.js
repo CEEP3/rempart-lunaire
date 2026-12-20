@@ -196,8 +196,8 @@ export const NIVEAUX = [
   },
   {
     id: '1-4', nom: 'Ça saute !', lignes: [0, 1, 2, 3, 4], energie: 100,
-    debut: 24, intervalle: 23,
-    vagues: [[B], [B], [S], [B, C], [S, B], [B, B, C], grosse(S, B, C, S, B), [S, C], [B, B, S], grosse(S, S, C, B, B, C)],
+    debut: 26, intervalle: 26,
+    vagues: [[B], [B], [S], [B], [S, B], [C, B], grosse(S, B, C, B), [S], [B, C], grosse(S, S, C, B, B)],
     defi: ['maxRobots', 22], gain: 'cryo',
     conseil: 'Le sauteur passe par-dessus le premier robot. Un mur devant tes tourelles l\'arrête net.',
   },
