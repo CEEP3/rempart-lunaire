@@ -160,6 +160,7 @@ h1 span { background: linear-gradient(180deg, #ffd27a, #ff9a2e); -webkit-backgro
   .titre-barre small { display: none; }
 }
 @media (max-height: 460px) {
+  .bulle { font-size: .8em; padding: 6px 12px; max-width: 62vw; }
   .niveaux { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 640px; gap: 10px; padding: 10px; }
   .niveau .nom { display: none; }
   .barre { padding: 6px 10px; }

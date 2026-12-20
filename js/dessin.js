@@ -440,35 +440,49 @@ export function dessinerDrone(ctx, x, y, u, t, actif) {
   ctx.restore();
 }
 
-export function dessinerVaisseau(ctx, x, y, u, h, t, sante) {
-  // Grand vaisseau posé sur le bord droit, sur toute la hauteur du terrain (h).
+// Le vaisseau-mère : une soucoupe qui plane au-dessus du cratère, à droite. (x, y) = centre, u = taille.
+export function dessinerVaisseau(ctx, x, y, u, t, sante) {
   ctx.save();
-  ctx.translate(x, y + Math.sin(t * 1.2) * u * 0.06);
-  const w = u * 1.15;
-  ctx.fillStyle = 'rgba(0,0,0,.25)';
-  ctx.beginPath(); ctx.ellipse(u * 0.1, h * 0.04, w * 0.9, h * 0.5, 0, 0, TAU); ctx.fill();
-  const g = ctx.createLinearGradient(-w, 0, w, 0);
-  g.addColorStop(0, '#5c3d8f'); g.addColorStop(0.5, '#8d63d6'); g.addColorStop(1, '#3b2466');
+  ctx.translate(x, y + Math.sin(t * 1.3) * u * 0.06);
+  // Faisceau vers le sol.
+  const f = ctx.createLinearGradient(0, 0, 0, u * 1.6);
+  f.addColorStop(0, 'rgba(160,255,170,.35)'); f.addColorStop(1, 'rgba(160,255,170,0)');
+  ctx.fillStyle = f;
+  ctx.beginPath(); ctx.moveTo(-u * 0.3, u * 0.15); ctx.lineTo(u * 0.3, u * 0.15); ctx.lineTo(u * 0.8, u * 1.6); ctx.lineTo(-u * 0.8, u * 1.6); ctx.fill();
+  // Coque.
+  const g = ctx.createLinearGradient(0, -u * 0.2, 0, u * 0.3);
+  g.addColorStop(0, '#b08ae8'); g.addColorStop(0.5, '#6d47b8'); g.addColorStop(1, '#2f1c5c');
   ctx.fillStyle = g;
-  ctx.beginPath(); ctx.ellipse(0, 0, w * 0.75, h * 0.48, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = '#2a1850'; ctx.lineWidth = u * 0.04; ctx.stroke();
-  // Hublot géant avec un œil.
-  ctx.fillStyle = degrade(ctx, -w * 0.15, 0, w * 0.4, '#b9ffd0', '#2fae6a');
-  ctx.beginPath(); ctx.ellipse(-w * 0.18, 0, w * 0.32, h * 0.16, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, u * 0.05, u * 1.25, u * 0.3, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#21123f'; ctx.lineWidth = u * 0.04; ctx.stroke();
+  ctx.fillStyle = '#4a2f86';
+  ctx.beginPath(); ctx.ellipse(0, u * 0.18, u * 0.7, u * 0.16, 0, 0, Math.PI); ctx.fill();
+  // Dôme avec le grand œil.
+  const d = ctx.createRadialGradient(-u * 0.15, -u * 0.35, u * 0.05, 0, -u * 0.15, u * 0.6);
+  d.addColorStop(0, '#d8ffe0'); d.addColorStop(1, '#2fae6a');
+  ctx.fillStyle = d;
+  ctx.beginPath(); ctx.ellipse(0, -u * 0.12, u * 0.55, u * 0.42, 0, Math.PI, TAU); ctx.fill();
   ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.arc(-w * 0.25, 0, u * 0.28, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -u * 0.3, u * 0.22, u * 0.18, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = '#1b1e2b';
-  ctx.beginPath(); ctx.arc(-w * 0.32 + Math.sin(t) * u * 0.04, Math.cos(t * 0.7) * u * 0.08, u * 0.14, 0, TAU); ctx.fill();
-  // Lumières qui clignotent.
-  for (let k = 0; k < 9; k++) {
-    const a = -Math.PI / 2 + (k / 8) * Math.PI;
-    const on = Math.floor(t * 4 + k) % 3 === 0;
-    ctx.fillStyle = on ? '#ffe066' : '#6f5a1e';
-    ctx.beginPath(); ctx.arc(Math.cos(a + Math.PI) * w * 0.62, Math.sin(a) * h * 0.4, u * 0.06, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(-u * 0.08 + Math.sin(t) * u * 0.04, -u * 0.28, u * 0.09, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.6)';
+  ctx.beginPath(); ctx.ellipse(-u * 0.25, -u * 0.38, u * 0.08, u * 0.04, -0.5, 0, TAU); ctx.fill();
+  // Lumières qui tournent autour de la coque.
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * TAU + t * 1.5;
+    const lx = Math.cos(a) * u * 1.05, ly = u * 0.08 + Math.sin(a) * u * 0.2;
+    if (Math.sin(a) < -0.2) continue;
+    ctx.fillStyle = k % 2 ? '#ffe066' : '#ff6b9a';
+    ctx.beginPath(); ctx.arc(lx, ly, u * 0.05, 0, TAU); ctx.fill();
   }
+  // Dégâts : fumée.
   if (sante < 0.5) {
-    ctx.fillStyle = 'rgba(40,30,30,.5)';
-    for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(w * 0.15 * ((k % 2) * 2 - 1), (k - 1.5) * h * 0.18, u * 0.12, 0, TAU); ctx.fill(); }
+    for (let k = 0; k < 3; k++) {
+      const p = (t * 0.6 + k / 3) % 1;
+      ctx.fillStyle = `rgba(60,55,70,${0.5 * (1 - p)})`;
+      ctx.beginPath(); ctx.arc(u * (0.6 - k * 0.5) + p * u * 0.3, -u * 0.1 - p * u * 0.8, u * (0.1 + p * 0.2), 0, TAU); ctx.fill();
+    }
   }
   ctx.restore();
 }
@@ -483,76 +497,255 @@ export function hasardFixe(n) {
   };
 }
 
-export function dessinerDecor(ctx, L, W, H, lignes, t0 = 0) {
-  const { cs, fx, fy } = L;
+// Le décor complet, dessiné une fois par taille d'écran : ciel, montagnes, sol lunaire en perspective,
+// la base à gauche, le cratère d'arrivée des Gloubs à droite. L porte la vue (L.X, L.Y, L.K).
+export function dessinerDecor(ctx, L, W, H, lignes) {
+  const { cs } = L;
+  const X = L.X, Y = L.Y, K = L.K;
   const r = hasardFixe(7);
-  // Espace.
-  const ciel = ctx.createLinearGradient(0, 0, 0, H);
-  ciel.addColorStop(0, '#070b1f'); ciel.addColorStop(1, '#141a3a');
-  ctx.fillStyle = ciel; ctx.fillRect(0, 0, W, H);
-  for (let k = 0; k < 160; k++) {
-    const x = r() * W, y = r() * H, s = r();
-    ctx.fillStyle = `rgba(255,255,255,${0.3 + s * 0.6})`;
-    ctx.fillRect(x, y, s > 0.9 ? 2 : 1, s > 0.9 ? 2 : 1);
+  const hy = Y(0) - cs * 0.55; // ligne d'horizon
+
+  // Ciel noir lunaire, étoiles, la Terre.
+  const ciel = ctx.createLinearGradient(0, 0, 0, hy);
+  ciel.addColorStop(0, '#03050f'); ciel.addColorStop(0.7, '#0b1030'); ciel.addColorStop(1, '#1c2350');
+  ctx.fillStyle = ciel; ctx.fillRect(0, 0, W, hy + 2);
+  for (let k = 0; k < 220; k++) {
+    const x = r() * W, y = r() * hy, e = r();
+    ctx.fillStyle = `rgba(${e > 0.8 ? '255,236,210' : '220,230,255'},${0.25 + e * 0.7})`;
+    ctx.fillRect(x, y, e > 0.93 ? 2 : 1, e > 0.93 ? 2 : 1);
   }
-  // La Terre, au loin.
-  const ex = W - cs * 0.9, ey = fy + cs * 5.55, er = cs * 0.55;
-  if (ey + er < H + er) {
-    const g = ctx.createRadialGradient(ex - er * 0.4, ey - er * 0.4, er * 0.1, ex, ey, er);
-    g.addColorStop(0, '#9ed2ff'); g.addColorStop(0.6, '#2f6fd1'); g.addColorStop(1, '#173e86');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ex, ey, er, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(90,190,110,.85)';
-    ctx.beginPath(); ctx.ellipse(ex - er * 0.2, ey - er * 0.1, er * 0.35, er * 0.22, 0.6, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(ex + er * 0.35, ey + er * 0.3, er * 0.2, er * 0.14, -0.3, 0, TAU); ctx.fill();
+  const er = cs * 0.55, ex = L.X(8.6, -1), ey = hy - cs * 0.18;
+  const halo = ctx.createRadialGradient(ex, ey, er * 0.8, ex, ey, er * 1.9);
+  halo.addColorStop(0, 'rgba(110,170,255,.28)'); halo.addColorStop(1, 'rgba(110,170,255,0)');
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(ex, ey, er * 1.9, 0, TAU); ctx.fill();
+  ctx.save();
+  ctx.beginPath(); ctx.arc(ex, ey, er, 0, TAU); ctx.clip();
+  const terre = ctx.createRadialGradient(ex - er * 0.45, ey - er * 0.4, er * 0.1, ex, ey, er);
+  terre.addColorStop(0, '#a7dcff'); terre.addColorStop(0.55, '#2f72d6'); terre.addColorStop(1, '#0f2d6b');
+  ctx.fillStyle = terre; ctx.fillRect(ex - er, ey - er, er * 2, er * 2);
+  ctx.fillStyle = 'rgba(96,186,104,.9)';
+  ctx.beginPath(); ctx.ellipse(ex - er * 0.25, ey - er * 0.05, er * 0.38, er * 0.24, 0.7, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(ex + er * 0.38, ey + er * 0.35, er * 0.22, er * 0.14, -0.4, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.beginPath(); ctx.ellipse(ex + er * 0.1, ey - er * 0.55, er * 0.5, er * 0.08, 0.2, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,20,.55)'; // côté nuit
+  ctx.beginPath(); ctx.arc(ex + er * 0.55, ey + er * 0.2, er * 1.05, 0, TAU); ctx.fill();
+  ctx.restore();
+
+  // Montagnes au loin, deux plans.
+  const montagnes = (graine, base, haut, c1, c2) => {
+    const m = hasardFixe(graine);
+    const pts = [];
+    for (let x = -20; x <= W + 40; x += cs * (0.35 + m() * 0.5)) pts.push([x, base - cs * haut * (0.25 + m() * 0.75)]);
+    const g = ctx.createLinearGradient(0, base - cs * haut, 0, base);
+    g.addColorStop(0, c1); g.addColorStop(1, c2);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(-20, base + 2);
+    pts.forEach(([x, y]) => ctx.lineTo(x, y));
+    ctx.lineTo(W + 40, base + 2); ctx.closePath(); ctx.fill();
+    // Arêtes éclairées (le soleil vient de la gauche).
+    ctx.strokeStyle = 'rgba(220,225,245,.22)'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let k = 1; k < pts.length; k++) if (pts[k][1] < pts[k - 1][1]) { ctx.moveTo(pts[k - 1][0], pts[k - 1][1]); ctx.lineTo(pts[k][0], pts[k][1]); }
+    ctx.stroke();
+  };
+  montagnes(3, hy + 2, 0.75, '#454b68', '#2c3150');
+  montagnes(11, hy + cs * 0.12, 0.42, '#5d637d', '#3d425d');
+
+  // Sol : du gris sombre au loin au gris clair devant.
+  const sol = ctx.createLinearGradient(0, hy, 0, H);
+  sol.addColorStop(0, '#4a4f66'); sol.addColorStop(0.35, '#6e7488'); sol.addColorStop(1, '#9aa0b1');
+  ctx.fillStyle = sol; ctx.fillRect(0, hy + cs * 0.1, W, H);
+
+  // Cratères et cailloux partout (avant le terrain, pour qu'il paraisse posé dans le paysage).
+  const cratere = (x, y, rx, fort = 1) => {
+    const k = K(y) / cs;
+    const px = X(x, y), py = Y(y), ra = rx * K(y), rb = ra * (0.28 + 0.22 * k);
+    ctx.fillStyle = `rgba(40,42,58,${0.32 * fort})`;
+    ctx.beginPath(); ctx.ellipse(px, py, ra, rb, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${0.14 * fort})`;
+    ctx.beginPath(); ctx.ellipse(px + ra * 0.08, py + rb * 0.25, ra * 0.88, rb * 0.7, 0, 0, Math.PI); ctx.fill();
+    ctx.strokeStyle = `rgba(30,32,46,${0.25 * fort})`; ctx.lineWidth = Math.max(1, ra * 0.06);
+    ctx.beginPath(); ctx.ellipse(px, py, ra, rb, 0, Math.PI, TAU); ctx.stroke();
+  };
+  const caillou = (x, y, t) => {
+    const px = X(x, y), py = Y(y), u = K(y) * t;
+    ctx.fillStyle = 'rgba(20,22,34,.3)';
+    ctx.beginPath(); ctx.ellipse(px + u * 0.2, py + u * 0.25, u * 0.7, u * 0.22, 0, 0, TAU); ctx.fill();
+    const g = ctx.createLinearGradient(px - u, py - u, px + u, py + u);
+    g.addColorStop(0, '#c9ccd6'); g.addColorStop(1, '#6b7085');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(px - u * 0.6, py + u * 0.2); ctx.lineTo(px - u * 0.35, py - u * 0.35); ctx.lineTo(px + u * 0.2, py - u * 0.45);
+    ctx.lineTo(px + u * 0.6, py - u * 0.05); ctx.lineTo(px + u * 0.45, py + u * 0.25); ctx.closePath(); ctx.fill();
+  };
+  const c2 = hasardFixe(19);
+  for (let k = 0; k < 70; k++) {
+    const y = -0.9 + c2() * 6.8, x = -6 + c2() * 21;
+    if (x > -1.2 && x < 9.3 && y > -0.2 && y < 5.15) continue; // pas sur le terrain
+    cratere(x, y, 0.15 + c2() * 0.55);
   }
-  // Sol lunaire : bande qui dépasse un peu du terrain.
-  const sol = ctx.createLinearGradient(0, fy - cs * 0.3, 0, fy + cs * 5.3);
-  sol.addColorStop(0, '#5d6274'); sol.addColorStop(1, '#4a4f60');
-  ctx.fillStyle = sol;
-  arrondi(ctx, fx - cs * 1.05, fy - cs * 0.22, cs * 10.9, cs * 5.44, cs * 0.3); ctx.fill();
-  // Cases.
+  for (let k = 0; k < 40; k++) {
+    const y = -0.8 + c2() * 6.6, x = -6 + c2() * 21;
+    if (x > -1.3 && x < 9.4 && y > -0.3 && y < 5.2) continue;
+    caillou(x, y, 0.08 + c2() * 0.16);
+  }
+
+  // Le cratère d'arrivée des Gloubs, à droite : leur capsule écrasée, de la gelée qui déborde.
+  cratere(11.4, 0.9, 1.5, 1.1);
+  const capx = X(11.2, 0.6), capy = Y(0.6), cu = K(0.6);
+  ctx.fillStyle = 'rgba(20,22,34,.35)';
+  ctx.beginPath(); ctx.ellipse(capx, capy + cu * 0.25, cu * 1.2, cu * 0.3, 0, 0, TAU); ctx.fill();
+  ctx.save();
+  ctx.translate(capx, capy); ctx.rotate(-0.45);
+  const cap = ctx.createLinearGradient(-cu, -cu, cu, cu);
+  cap.addColorStop(0, '#b48af0'); cap.addColorStop(1, '#4b2a86');
+  ctx.fillStyle = cap;
+  ctx.beginPath(); ctx.ellipse(0, -cu * 0.35, cu * 0.62, cu * 0.95, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#2a1850'; ctx.lineWidth = cu * 0.05; ctx.stroke();
+  ctx.fillStyle = '#7ed957';
+  ctx.beginPath(); ctx.ellipse(0, -cu * 0.55, cu * 0.3, cu * 0.4, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.4)';
+  ctx.beginPath(); ctx.ellipse(-cu * 0.1, -cu * 0.75, cu * 0.08, cu * 0.15, 0, 0, TAU); ctx.fill();
+  for (let k = 0; k < 4; k++) {
+    ctx.fillStyle = k % 2 ? '#ffe066' : '#ff6b9a';
+    ctx.beginPath(); ctx.arc(Math.cos(k * 1.6) * cu * 0.5, -cu * 0.35 + Math.sin(k * 1.6) * cu * 0.75, cu * 0.06, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+  // Flaques de gelée laissées par les Gloubs à l'entrée de chaque couloir.
+  for (const l of lignes) {
+    const p = hasardFixe(l * 13 + 5);
+    for (let k = 0; k < 3; k++) {
+      const x = 9.35 + p() * 0.9, y = l + 0.35 + p() * 0.4, u = K(y);
+      ctx.fillStyle = 'rgba(126,217,87,.35)';
+      ctx.beginPath(); ctx.ellipse(X(x, y), Y(y), u * (0.1 + p() * 0.12), u * 0.05, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(220,255,200,.35)';
+      ctx.beginPath(); ctx.ellipse(X(x, y) - u * 0.03, Y(y) - u * 0.01, u * 0.04, u * 0.015, 0, 0, TAU); ctx.fill();
+    }
+  }
+
+  // Le terrain : un sol damé, légèrement plus clair, entouré de bornes lumineuses.
+  const quad = (c0, l0, c1, l1) => {
+    ctx.beginPath();
+    ctx.moveTo(X(c0, l0), Y(l0)); ctx.lineTo(X(c1, l0), Y(l0)); ctx.lineTo(X(c1, l1), Y(l1)); ctx.lineTo(X(c0, l1), Y(l1)); ctx.closePath();
+  };
+  // Ombre douce autour.
+  ctx.save();
+  ctx.shadowColor = 'rgba(10,12,25,.55)'; ctx.shadowBlur = cs * 0.35; ctx.shadowOffsetY = cs * 0.06;
+  ctx.fillStyle = '#7d8397';
+  quad(-0.05, -0.05, 9.05, 5.05); ctx.fill();
+  ctx.restore();
   for (let l = 0; l < 5; l++) {
     const ouvert = lignes.includes(l);
     for (let c = 0; c < 9; c++) {
-      const x = fx + c * cs, y = fy + l * cs;
       const clair = (l + c) % 2 === 0;
-      ctx.fillStyle = ouvert ? (clair ? '#a3a8b8' : '#959aab') : (clair ? '#585d6e' : '#525768');
-      ctx.fillRect(x, y, cs + 0.5, cs + 0.5);
-      // Petits cratères et cailloux.
+      const prof = l / 5; // plus clair devant
+      const v = ouvert ? (clair ? 168 : 156) + prof * 22 : (clair ? 98 : 92) + prof * 12;
+      ctx.fillStyle = `rgb(${v},${v + 3},${v + 14})`;
+      quad(c, l, c + 1, l + 1); ctx.fill();
+      // Texture de régolithe : petits points et un cratère de temps en temps.
       const rr = hasardFixe(l * 31 + c * 7 + 3);
-      const nb = Math.floor(rr() * 3);
-      for (let k = 0; k < nb; k++) {
-        const cx = x + cs * (0.15 + rr() * 0.7), cy = y + cs * (0.15 + rr() * 0.7), cr = cs * (0.04 + rr() * 0.08);
-        ctx.fillStyle = 'rgba(40,44,60,.22)';
-        ctx.beginPath(); ctx.ellipse(cx, cy, cr, cr * 0.6, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,.12)';
-        ctx.beginPath(); ctx.ellipse(cx, cy + cr * 0.25, cr * 0.8, cr * 0.4, 0, 0, Math.PI); ctx.fill();
+      for (let k = 0; k < 6; k++) {
+        const px = X(c + 0.1 + rr() * 0.8, l + 0.1 + rr() * 0.8), py = Y(l + 0.1 + rr() * 0.8);
+        ctx.fillStyle = rr() > 0.5 ? 'rgba(255,255,255,.1)' : 'rgba(30,32,50,.12)';
+        ctx.beginPath(); ctx.arc(px, py, K(l) * 0.025, 0, TAU); ctx.fill();
       }
+      if (rr() > 0.72) cratere(c + 0.25 + rr() * 0.5, l + 0.3 + rr() * 0.4, 0.1 + rr() * 0.12, 0.7);
     }
     if (!ouvert) {
-      ctx.strokeStyle = 'rgba(255,200,60,.18)'; ctx.lineWidth = cs * 0.06;
-      ctx.save();
-      ctx.beginPath(); ctx.rect(fx, fy + l * cs, cs * 9, cs); ctx.clip();
-      for (let k = -2; k < 20; k++) { ctx.beginPath(); ctx.moveTo(fx + k * cs * 0.6, fy + l * cs + cs); ctx.lineTo(fx + k * cs * 0.6 + cs, fy + l * cs); ctx.stroke(); }
+      // Couloir fermé : éboulis et rubalise.
+      const p = hasardFixe(l * 5 + 1);
+      for (let k = 0; k < 12; k++) caillou(p() * 9, l + 0.2 + p() * 0.6, 0.08 + p() * 0.12);
+      ctx.save(); quad(0, l, 9, l + 1); ctx.clip();
+      ctx.strokeStyle = 'rgba(255,196,40,.16)'; ctx.lineWidth = K(l) * 0.1;
+      for (let k = -2; k < 24; k++) { ctx.beginPath(); ctx.moveTo(X(k * 0.5, l + 1), Y(l + 1)); ctx.lineTo(X(k * 0.5 + 0.9, l), Y(l)); ctx.stroke(); }
       ctx.restore();
     }
   }
-  // Ombre douce sur les bords.
-  ctx.strokeStyle = 'rgba(20,24,40,.35)'; ctx.lineWidth = cs * 0.04;
-  ctx.strokeRect(fx, fy, cs * 9, cs * 5);
-  // La base, à gauche : dôme et piste des drones.
-  const bx = fx - cs * 0.95;
-  ctx.fillStyle = '#39405a';
-  arrondi(ctx, bx, fy - cs * 0.1, cs * 0.85, cs * 5.2, cs * 0.2); ctx.fill();
-  ctx.fillStyle = '#2b3148';
-  for (let l = 0; l < 5; l++) {
-    arrondi(ctx, bx + cs * 0.12, fy + l * cs + cs * 0.18, cs * 0.6, cs * 0.64, cs * 0.12); ctx.fill();
-    ctx.fillStyle = 'rgba(255,214,90,.35)';
-    ctx.fillRect(bx + cs * 0.12, fy + l * cs + cs * 0.78, cs * 0.6, cs * 0.04);
-    ctx.fillStyle = '#2b3148';
+  // Lignes de la grille, très discrètes.
+  ctx.strokeStyle = 'rgba(40,44,66,.16)'; ctx.lineWidth = 1;
+  for (let c = 1; c < 9; c++) { ctx.beginPath(); ctx.moveTo(X(c, 0), Y(0)); ctx.lineTo(X(c, 5), Y(5)); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(40,44,66,.3)';
+  for (let l = 1; l < 5; l++) { ctx.beginPath(); ctx.moveTo(X(0, l), Y(l)); ctx.lineTo(X(9, l), Y(l)); ctx.stroke(); }
+  // Bordure avant (épaisseur du sol damé).
+  ctx.fillStyle = '#5a5f75';
+  ctx.beginPath(); ctx.moveTo(X(-0.05, 5.05), Y(5.05)); ctx.lineTo(X(9.05, 5.05), Y(5.05));
+  ctx.lineTo(X(9.05, 5.05), Y(5.05) + cs * 0.09); ctx.lineTo(X(-0.05, 5.05), Y(5.05) + cs * 0.09); ctx.fill();
+  // Bornes lumineuses le long du bord droit (là où entrent les Gloubs).
+  for (let l = 0; l <= 5; l++) {
+    const px = X(9.08, l), py = Y(l), u = K(l);
+    ctx.fillStyle = '#3d4258'; ctx.fillRect(px - u * 0.04, py - u * 0.22, u * 0.08, u * 0.24);
+    ctx.fillStyle = '#ff6b5a';
+    ctx.beginPath(); ctx.arc(px, py - u * 0.24, u * 0.05, 0, TAU); ctx.fill();
+    const gl = ctx.createRadialGradient(px, py - u * 0.24, 0, px, py - u * 0.24, u * 0.25);
+    gl.addColorStop(0, 'rgba(255,107,90,.45)'); gl.addColorStop(1, 'rgba(255,107,90,0)');
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(px, py - u * 0.24, u * 0.25, 0, TAU); ctx.fill();
   }
-  // Zone d'arrivée des Gloubs (droite) : sol un peu plus sombre.
-  const arr = ctx.createLinearGradient(fx + cs * 9, 0, fx + cs * 9.8, 0);
-  arr.addColorStop(0, 'rgba(60,40,90,0)'); arr.addColorStop(1, 'rgba(60,40,90,.35)');
-  ctx.fillStyle = arr; ctx.fillRect(fx + cs * 9, fy - cs * 0.22, cs * 0.85, cs * 5.44);
+
+  // La base, à gauche : aires des drones, rempart et dôme.
+  for (let l = 0; l < 5; l++) {
+    const px = X(-0.5, l + 0.55), py = Y(l + 0.55), u = K(l + 0.55);
+    ctx.fillStyle = '#3e4359';
+    ctx.beginPath(); ctx.ellipse(px, py, u * 0.36, u * 0.16, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = lignes.includes(l) ? '#ffc94a' : '#6b6f80'; ctx.lineWidth = u * 0.03;
+    ctx.beginPath(); ctx.ellipse(px, py, u * 0.3, u * 0.12, 0, 0, TAU); ctx.stroke();
+  }
+  // Rempart : un long mur métallique qui suit le bord gauche, avec une porte par couloir.
+  const mx = -1.05;
+  const haut = (y) => K(y) * 0.95;
+  ctx.beginPath();
+  ctx.moveTo(X(mx, -0.4), Y(-0.4));
+  ctx.lineTo(X(mx, 5.6), Y(5.6));
+  ctx.lineTo(X(mx, 5.6), Y(5.6) - haut(5.6));
+  ctx.lineTo(X(mx, -0.4), Y(-0.4) - haut(-0.4));
+  ctx.closePath();
+  const mg = ctx.createLinearGradient(0, Y(0) - haut(0), 0, Y(5));
+  mg.addColorStop(0, '#c8cfe0'); mg.addColorStop(1, '#7c849c');
+  ctx.fillStyle = mg; ctx.fill();
+  // Dessus du mur (en retrait vers la gauche).
+  ctx.beginPath();
+  ctx.moveTo(X(mx, -0.4), Y(-0.4) - haut(-0.4)); ctx.lineTo(X(mx, 5.6), Y(5.6) - haut(5.6));
+  ctx.lineTo(X(mx - 0.5, 5.6), Y(5.6) - haut(5.6)); ctx.lineTo(X(mx - 0.5, -0.4), Y(-0.4) - haut(-0.4)); ctx.closePath();
+  ctx.fillStyle = '#e6eaf4'; ctx.fill();
+  ctx.fillStyle = '#5d657e';
+  ctx.beginPath();
+  ctx.moveTo(X(mx - 0.5, -0.4), Y(-0.4) - haut(-0.4)); ctx.lineTo(X(mx - 0.5, 5.6), Y(5.6) - haut(5.6));
+  ctx.lineTo(0, Y(5.6) - haut(5.6)); ctx.lineTo(0, Y(-0.4) - haut(-0.4)); ctx.closePath(); ctx.fill();
+  ctx.fillRect(0, Y(-0.4) - haut(-0.4), Math.max(0, X(mx - 0.5, 5.6)), H);
+  // Portes des drones et hublots.
+  for (let l = 0; l < 5; l++) {
+    const y0 = l + 0.18, y1 = l + 0.92, h0 = haut(y0) * 0.62, h1 = haut(y1) * 0.62;
+    ctx.beginPath();
+    ctx.moveTo(X(mx, y0), Y(y0)); ctx.lineTo(X(mx, y1), Y(y1));
+    ctx.lineTo(X(mx, y1), Y(y1) - h1); ctx.lineTo(X(mx, y0), Y(y0) - h0); ctx.closePath();
+    ctx.fillStyle = '#1e2336'; ctx.fill();
+    ctx.strokeStyle = lignes.includes(l) ? '#ffc94a' : '#555a6c'; ctx.lineWidth = K(l) * 0.035; ctx.stroke();
+    const yh = l + 0.55;
+    ctx.fillStyle = lignes.includes(l) ? '#7fe9ff' : '#4a5168';
+    ctx.beginPath(); ctx.arc(X(mx, yh), Y(yh) - haut(yh) * 0.8, K(yh) * 0.045, 0, TAU); ctx.fill();
+  }
+  // Grand dôme vitré au fond à gauche.
+  const dx = X(-2.2, -0.6), dy = Y(-0.6), dr = K(-0.6) * 1.5;
+  ctx.fillStyle = '#8a91a8';
+  ctx.fillRect(dx - dr * 1.05, dy - dr * 0.08, dr * 2.1, dr * 0.18);
+  const dome = ctx.createRadialGradient(dx - dr * 0.3, dy - dr * 0.6, dr * 0.1, dx, dy, dr);
+  dome.addColorStop(0, 'rgba(210,240,255,.85)'); dome.addColorStop(0.6, 'rgba(90,150,210,.55)'); dome.addColorStop(1, 'rgba(40,70,120,.7)');
+  ctx.fillStyle = dome;
+  ctx.beginPath(); ctx.arc(dx, dy, dr, Math.PI, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5;
+  for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.ellipse(dx, dy, dr * (k / 4), dr, 0, Math.PI, TAU); ctx.stroke(); }
+  ctx.beginPath(); ctx.ellipse(dx, dy, dr, dr * 0.5, 0, Math.PI, TAU); ctx.stroke();
+  // Petites lumières dans le dôme.
+  for (let k = 0; k < 5; k++) {
+    ctx.fillStyle = 'rgba(255,214,120,.9)';
+    ctx.fillRect(dx - dr * 0.6 + k * dr * 0.3, dy - dr * 0.18, dr * 0.08, dr * 0.1);
+  }
+  // Antenne.
+  ctx.strokeStyle = '#c8cfe0'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(dx + dr * 0.9, dy); ctx.lineTo(dx + dr * 0.9, dy - dr * 1.4); ctx.stroke();
+  ctx.fillStyle = '#ff6b5a'; ctx.beginPath(); ctx.arc(dx + dr * 0.9, dy - dr * 1.4, 3, 0, TAU); ctx.fill();
+
+  // Vignette pour fondre les bords.
+  const v = ctx.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.45, W / 2, H * 0.55, Math.max(W, H) * 0.8);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,10,.45)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }

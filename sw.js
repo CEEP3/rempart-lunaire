@@ -1,7 +1,7 @@
 // Rempart lunaire : jouable hors ligne. Réseau d'abord (pour avoir les mises à jour), cache sinon.
-const CACHE = 'rempart-lunaire-1';
+const CACHE = 'rempart-lunaire-2';
 const FICHIERS = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
-  'js/jeu.js', 'js/moteur.js', 'js/donnees.js', 'js/dessin.js', 'js/son.js'];
+  'js/jeu.js', 'js/moteur.js', 'js/donnees.js', 'js/dessin.js', 'js/son.js', 'js/vue.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));
