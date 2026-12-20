@@ -27,3 +27,13 @@
 - Appui long (ou clic droit) sur une carte, un robot ou un Gloub : sa fiche, avec ses chiffres.
 - Le conseil du niveau s'affiche avant de commencer, avec les 3 objectifs, au lieu de cacher le terrain.
 - Vitesse ×3, bruit des tirs plus discret, la Terre bien visible.
+
+## Lots 2 et 3 : les chapitres 2 à 5
+
+- 40 nouveaux niveaux : Face cachée, Pôle Sud, Cratère Tycho, Orbite. Chacun a son décor, ses règles (nuit,
+  bouches de gelée, couloirs gelés, cratères, pluies de météores, brèches), son niveau spécial et son boss.
+- 10 nouveaux robots et 9 nouveaux Gloubs ; jusqu'à 10 places de cartes à l'atelier.
+- Barre de vie au-dessus des Gloubs touchés (vert : la vie, gris : l'armure).
+- Le niveau 1-4 « Ça saute ! » est plus doux : moins de Gloubs et plus de temps entre les vagues.
+- Le grand dôme en haut à gauche, qui semblait flotter, est remplacé par deux petits dômes et une antenne posés
+  sur le rempart.

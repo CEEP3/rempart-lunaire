@@ -10,11 +10,15 @@ Les Gloubs avancent sur 5 couloirs vers la base. On ramasse les cristaux d'éner
 ceux des capteurs solaires) et on pose des robots sur la grille de 5 × 9 cases pour les arrêter. Si un Gloub
 atteint la base, le drone balai de son couloir nettoie tout, une seule fois. S'il en passe un autre : perdu.
 
-- **Chapitre 1 « Mer de la Tranquillité »** : 10 niveaux, dont un niveau spécial (le tapis roulant) et le boss
-  (le vaisseau-mère).
-- **7 robots** : capteur solaire, tourelle à plasma, mur de régolithe, mine à gravité, cryo-canon, double
-  tourelle, lance-météores. Un nouveau robot gagné presque à chaque niveau.
-- **6 Gloubs** : Gloub, casqué, sauteur, à bouclier, à trottinette, Grand Gloub.
+- **5 chapitres, 50 niveaux** : la Mer de la Tranquillité, la Face cachée (la nuit, des bouches de gelée),
+  le Pôle Sud (glace et cratères), le Cratère Tycho (pluies de météores) et l'Orbite (la station spatiale).
+  Un niveau spécial et un boss par chapitre : vaisseau-mère, Ver des cratères, Gloub glacier, Astéroïde vivant,
+  Vaisseau amiral. Un chapitre s'ouvre en battant le boss d'avant, avec assez d'étoiles.
+- **17 robots** : capteur solaire, pile à fusion, tourelle, double tourelle, tri-canon, cryo-canon, rayon
+  perforant, torche, canon laser, catapulte, mur, mine, dôme protecteur, aimant géant, lance-météores, foreuse,
+  souffleur à gaz.
+- **15 Gloubs**, dont des volants (ballon, réacteur), un mineur qui passe sous terre, un rageur, un Gloub double
+  qui se coupe en deux, un cuirassé et le titan. Une barre de vie apparaît au-dessus d'un Gloub touché.
 - **3 étoiles par niveau** : gagner, sans drone balai, et un défi propre au niveau.
 - **L'atelier** : les pièces de lune gagnées améliorent les robots, la réserve d'énergie, les places de cartes,
   l'aimant à cristaux.
@@ -22,9 +26,9 @@ atteint la base, le drone balai de son couloir nettoie tout, une seule fois. S'i
 
 Commandes : toucher (ou cliquer) une carte puis une case, ou glisser la carte sur la case. Appui long (ou clic
 droit) sur une carte, un robot ou un Gloub : sa fiche. Bouton de vitesse ×1, ×2, ×3. Glisser le doigt sur
-les cristaux les ramasse. Sur PC : touches 1 à 8 pour les cartes, R pour recycler, Échap pour la pause.
+les cristaux les ramasse. Sur PC : touches 1 à 9 pour les cartes, R pour recycler, Échap pour la pause.
 
-Les chapitres 2 à 5, le mode héroïque, la Survie et le défi du jour arrivent dans les lots suivants (voir la
+Le mode héroïque, la Survie et le défi du jour arrivent dans le lot 4 (voir la
 proposition `propositions/2026-12-20-rempart-lunaire.md` du dépôt Studio).
 
 ## Technique
