@@ -15,3 +15,15 @@
 - La base a son rempart (une porte et une aire par drone) et son dôme vitré ; à droite, la capsule écrasée des
   Gloubs et leurs flaques de gelée montrent d'où ils arrivent.
 - Le vaisseau-mère devient une soucoupe qui plane au-dessus du cratère.
+
+## Plus vivant, plus clair
+
+- La barre d'avancement suit les Gloubs vraiment vaincus (avant, elle avançait dès qu'une vague apparaissait) ;
+  elle se remplit de gauche à droite, avec les drapeaux des grosses vagues au bon endroit et le nombre de drones.
+- Musique fabriquée en direct, calme en partie, plus rythmée pendant les grosses vagues et le boss ; réglages
+  séparés pour la musique et les bruitages (accueil et pause).
+- Les Gloubs sautillent, les robots tremblent quand on les grignote, se fissurent et font des étincelles quand
+  ils sont abîmés, et sautent de joie à la victoire.
+- Appui long (ou clic droit) sur une carte, un robot ou un Gloub : sa fiche, avec ses chiffres.
+- Le conseil du niveau s'affiche avant de commencer, avec les 3 objectifs, au lieu de cacher le terrain.
+- Vitesse ×3, bruit des tirs plus discret, la Terre bien visible.

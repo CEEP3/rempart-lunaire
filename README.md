@@ -20,7 +20,8 @@ atteint la base, le drone balai de son couloir nettoie tout, une seule fois. S'i
   l'aimant à cristaux.
 - Sauvegarde sur l'appareil, appli installable (PWA), jouable hors ligne.
 
-Commandes : toucher (ou cliquer) une carte puis une case, ou glisser la carte sur la case. Glisser le doigt sur
+Commandes : toucher (ou cliquer) une carte puis une case, ou glisser la carte sur la case. Appui long (ou clic
+droit) sur une carte, un robot ou un Gloub : sa fiche. Bouton de vitesse ×1, ×2, ×3. Glisser le doigt sur
 les cristaux les ramasse. Sur PC : touches 1 à 8 pour les cartes, R pour recycler, Échap pour la pause.
 
 Les chapitres 2 à 5, le mode héroïque, la Survie et le défi du jour arrivent dans les lots suivants (voir la
