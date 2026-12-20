@@ -39,7 +39,8 @@ export function dessinerRobot(ctx, type, x, y, u, o = {}) {
   ctx.save();
   if (o.alpha != null) ctx.globalAlpha = o.alpha;
   if (type !== 'mine') ombre(ctx, x, y, u);
-  ctx.translate(x, y + bob);
+  const tremble = o.mordu && t - o.mordu < 0.15 ? (Math.random() - 0.5) * u * 0.05 : 0;
+  ctx.translate(x + tremble, y + bob - (o.saute || 0));
   const recul = o.recul != null ? Math.max(0, 1 - (t - o.recul) / 0.18) : 0;
   switch (type) {
     case 'capteur': capteur(ctx, u, t, o); break;
@@ -49,6 +50,16 @@ export function dessinerRobot(ctx, type, x, y, u, o = {}) {
     case 'mur': mur(ctx, u, o.sante ?? 1); break;
     case 'mine': mine(ctx, u, t, o); break;
     case 'meteore': meteoreIcone(ctx, u, t); break;
+  }
+  if (o.sante != null && o.sante < 0.55 && ['tourelle', 'double', 'cryo', 'capteur'].includes(type)) {
+    ctx.strokeStyle = 'rgba(30,30,40,.75)'; ctx.lineWidth = u * 0.018;
+    ctx.beginPath(); ctx.moveTo(-u * 0.18, -u * 0.18); ctx.lineTo(-u * 0.08, -u * 0.05); ctx.lineTo(-u * 0.15, u * 0.05); ctx.stroke();
+    ctx.fillStyle = 'rgba(40,40,50,.35)';
+    ctx.beginPath(); ctx.ellipse(u * 0.1, u * 0.02, u * 0.08, u * 0.05, 0.4, 0, TAU); ctx.fill();
+    if (((t * 2.3 + (o.phase || 0) * 0.37) % 1) < 0.1) {
+      ctx.fillStyle = '#ffe066';
+      for (let k = 0; k < 4; k++) { const a = k * 1.6 + t * 9; ctx.fillRect(-u * 0.08 + Math.cos(a) * u * 0.06, -u * 0.05 + Math.sin(a) * u * 0.06, u * 0.025, u * 0.025); }
+    }
   }
   if (o.mordu && t - o.mordu < 0.12) {
     ctx.fillStyle = 'rgba(255,80,80,.3)';
@@ -240,6 +251,8 @@ export function dessinerGloub(ctx, g, x, y, u, t, o = {}) {
   ctx.fillStyle = 'rgba(10,14,30,.35)';
   ctx.beginPath(); ctx.ellipse(x, y + u * 0.32, r * 1.05, u * 0.08 * echelle, 0, 0, TAU); ctx.fill();
   let by = y + u * 0.1 - r * 0.55;
+  const sautille = o.immobile || o.saut != null ? 0 : Math.abs(Math.sin(t * 4.2 + ph));
+  by -= sautille * u * 0.07;
   if (o.saut != null) by -= Math.sin(Math.PI * o.saut) * u * 0.9;
   if (type === 'trottinette' && o.armure) {
     // Trottinette.
@@ -263,7 +276,7 @@ export function dessinerGloub(ctx, g, x, y, u, t, o = {}) {
     by -= u * 0.04;
   }
   // Corps gélatineux qui ondule.
-  const squash = 1 + marche * 0.05 + (mange ? Math.sin(t * 14) * 0.06 : 0);
+  const squash = 1 + (o.immobile ? 0 : (1 - sautille) * 0.09 - 0.03) + (mange ? Math.sin(t * 14) * 0.06 : 0);
   ctx.fillStyle = degrade(ctx, x, by, r, c1, c2);
   const corps = new Path2D();
   const n = 14;
@@ -514,7 +527,7 @@ export function dessinerDecor(ctx, L, W, H, lignes) {
     ctx.fillStyle = `rgba(${e > 0.8 ? '255,236,210' : '220,230,255'},${0.25 + e * 0.7})`;
     ctx.fillRect(x, y, e > 0.93 ? 2 : 1, e > 0.93 ? 2 : 1);
   }
-  const er = cs * 0.55, ex = L.X(8.6, -1), ey = hy - cs * 0.18;
+  const er = cs * 0.38, ex = L.X(7.4, -1), ey = hy - cs * 0.5;
   const halo = ctx.createRadialGradient(ex, ey, er * 0.8, ex, ey, er * 1.9);
   halo.addColorStop(0, 'rgba(110,170,255,.28)'); halo.addColorStop(1, 'rgba(110,170,255,0)');
   ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(ex, ey, er * 1.9, 0, TAU); ctx.fill();
@@ -549,8 +562,8 @@ export function dessinerDecor(ctx, L, W, H, lignes) {
     for (let k = 1; k < pts.length; k++) if (pts[k][1] < pts[k - 1][1]) { ctx.moveTo(pts[k - 1][0], pts[k - 1][1]); ctx.lineTo(pts[k][0], pts[k][1]); }
     ctx.stroke();
   };
-  montagnes(3, hy + 2, 0.75, '#454b68', '#2c3150');
-  montagnes(11, hy + cs * 0.12, 0.42, '#5d637d', '#3d425d');
+  montagnes(3, hy + 2, 0.45, '#454b68', '#2c3150');
+  montagnes(11, hy + cs * 0.12, 0.3, '#5d637d', '#3d425d');
 
   // Sol : du gris sombre au loin au gris clair devant.
   const sol = ctx.createLinearGradient(0, hy, 0, H);
