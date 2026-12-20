@@ -58,7 +58,7 @@ export function creerPartie(niveau, options = {}) {
     tapis: tapis ? { prochain: 1.5, max: 8 } : null,
     boss: null, bossVenu: !niveau.boss,
     aimant: !!am.aimant || !!options.ramassageAuto,
-    stats: { poses: 0, parType: {}, perdus: 0, depense: 0, drones: 0, minX: COLONNES, maxCapteurs: 0 },
+    stats: { poses: 0, parType: {}, perdus: 0, depense: 0, drones: 0, minX: COLONNES, maxCapteurs: 0, vaincus: 0 },
   };
   return s;
 }
@@ -212,6 +212,7 @@ export function blesser(s, g, degats, source) {
   g.pv -= degats;
   g.touche = s.t;
   if (g.pv <= 0) {
+    s.stats.vaincus++;
     emettre(s, 'mort', { l: g.l, x: g.x, gloub: g.type, source });
   }
 }
@@ -513,10 +514,32 @@ export function etoiles(s) {
   return [true, s.stats.drones === 0, defiReussi(s)];
 }
 
-// Avancement du niveau (0 à 1), pour la barre du bas.
+// Nombre total de Gloubs des vagues prévues du niveau.
+export function totalGloubs(s) {
+  return s.vagues.reduce((a, v) => a + v.g.length, 0);
+}
+
+// Avancement du niveau (0 à 1), pour la barre du bas : il suit les Gloubs vraiment vaincus (pas ceux qui
+// viennent d'apparaître). Au niveau du boss, les vagues comptent pour 40 % et la vie du vaisseau pour 60 %.
 export function avancement(s) {
-  const n = s.vagues.length + (s.niveau.boss ? 2 : 0);
-  let fait = s.vague;
-  if (s.boss) fait += 2 * (1 - s.boss.pv / s.boss.pvMax);
-  return Math.min(1, fait / n);
+  if (s.fin === 'victoire') return 1;
+  const n = totalGloubs(s) || 1;
+  const vagues = Math.min(1, s.stats.vaincus / n);
+  if (!s.niveau.boss) return Math.min(0.99, vagues);
+  const boss = s.boss ? 1 - Math.max(0, s.boss.pv) / s.boss.pvMax : 0;
+  return Math.min(0.99, vagues * 0.4 + boss * 0.6);
+}
+
+// Position (0 à 1) des drapeaux de grosses vagues sur la barre.
+export function drapeaux(s) {
+  const n = totalGloubs(s) || 1;
+  const part = s.niveau.boss ? 0.4 : 1;
+  const res = [];
+  let avant = 0;
+  s.vagues.forEach((v, k) => {
+    if (v.grosse) res.push({ pos: (part * avant) / n, passe: k < s.vague });
+    avant += v.g.length;
+  });
+  if (s.niveau.boss) res.push({ pos: 0.4, passe: s.bossVenu, boss: true });
+  return res;
 }
