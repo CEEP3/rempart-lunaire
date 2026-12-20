@@ -1,8 +1,8 @@
 // Rempart lunaire : l'application (écrans, commandes, sauvegarde, affichage de la partie).
 
-import { ROBOTS, GLOUBS, NIVEAUX, CHAPITRES, ATELIER, GAINS, DEFIS, EMPLACEMENTS_DEPART } from './donnees.js';
+import { ROBOTS, GLOUBS, BOSS, NIVEAUX, CHAPITRES, ATELIER, GAINS, DEFIS, EMPLACEMENTS_DEPART } from './donnees.js';
 import { creerPartie, avancer, poser, peutPoser, recycler, ramasser, robotEn, etoiles, avancement, drapeaux, statsRobot, COLONNES } from './moteur.js';
-import { dessinerRobot, dessinerGloub, dessinerCristal, dessinerTir, dessinerDrone, dessinerVaisseau, dessinerDecor, arrondi } from './dessin.js';
+import { dessinerRobot, dessinerGloub, dessinerCristal, dessinerTir, dessinerDrone, dessinerDecor, arrondi, dessinerBoss, dessinerObstacle } from './dessin.js';
 import { vue, PROFONDEUR } from './vue.js';
 import { jouer as son, reveillerSon, reglerVolumes, demarrerMusique, intensiteMusique } from './son.js';
 
@@ -47,7 +47,7 @@ function brancherReglages() {
 }
 
 const gagne = (id) => !!save.niveaux[id]?.victoires;
-const ouvert = (i) => i === 0 || gagne(NIVEAUX[i - 1].id);
+const ouvert = (i) => i === 0 || (gagne(NIVEAUX[i - 1].id) && chapitreOuvert(CHAPITRES[chapitreDe(NIVEAUX[i]) - 1]));
 const totalEtoiles = () => Object.values(save.niveaux).reduce((a, n) => a + (n.etoiles || []).filter(Boolean).length, 0);
 function robotsDebloques() {
   const r = ['tourelle'];
@@ -55,6 +55,13 @@ function robotsDebloques() {
   return r;
 }
 const emplacements = () => EMPLACEMENTS_DEPART + (save.atelier.emplacement || 0);
+const chapitreDe = (n) => Number(n.id.split('-')[0]);
+const theme = (n) => CHAPITRES[chapitreDe(n) - 1].theme;
+// Un chapitre s'ouvre quand le boss du chapitre d'avant est vaincu et qu'on a assez d'étoiles.
+function chapitreOuvert(ch) {
+  if (ch.id === 1) return true;
+  return gagne(`${ch.id - 1}-10`) && totalEtoiles() >= ch.etoiles;
+}
 
 // ---------- Écrans ----------
 
@@ -90,8 +97,10 @@ function iconeGloub(type, taille = 64) {
   c.style.width = c.style.height = taille + 'px';
   const x = c.getContext('2d');
   x.scale(r, r);
-  const e = type === 'grand' ? 0.62 : 0.95;
-  dessinerGloub(x, { type, phase: 1 }, taille / 2, taille / 2 + taille * (type === 'grand' ? 0.1 : 0.02), taille * e, 0.3,
+  const ech = GLOUBS[type].echelle || 1;
+  const e = 0.95 / Math.max(1, ech * 0.82) * (type === 'mini' ? 1.3 : 1);
+  const bas = (type === 'ballon' ? 0.22 : 0) + (ech > 1 ? 0.1 : 0.02);
+  dessinerGloub(x, { type, phase: 1 }, taille / 2, taille / 2 + taille * bas, taille * e * (type === 'ballon' ? 0.75 : 1), 0.3,
     { armure: GLOUBS[type].armure ? 1 : 0, immobile: true });
   return c;
 }
@@ -99,7 +108,7 @@ function iconeGloub(type, taille = 64) {
 // Accueil.
 function majAccueil() {
   const n = NIVEAUX.filter((x) => gagne(x.id)).length;
-  $('#accueil-resume').textContent = n ? `${n} niveau${n > 1 ? 'x' : ''} sur ${NIVEAUX.length} gagné${n > 1 ? 's' : ''} · ★ ${totalEtoiles()} · ${save.pieces} pièces de lune` : 'Chapitre 1 : la Mer de la Tranquillité.';
+  $('#accueil-resume').textContent = n ? `${n} niveau${n > 1 ? 'x' : ''} sur ${NIVEAUX.length} gagné${n > 1 ? 's' : ''} · ★ ${totalEtoiles()} · ${save.pieces} pièces de lune` : 'Cinq chapitres, cinquante niveaux. Premier arrêt : la Mer de la Tranquillité.';
 }
 $('#b-jouer').onclick = () => { reveillerSon(); son('clic'); ouvrirCarte(); };
 $('#b-atelier-accueil').onclick = () => { reveillerSon(); ouvrirAtelier('accueil'); };
@@ -111,8 +120,12 @@ $('#b-son-accueil').onclick = () => {
 };
 
 // Carte.
-let chapitreVu = 1;
+let chapitreVu = 0;
 function ouvrirCarte() {
+  if (!chapitreVu) {
+    const suivant = NIVEAUX.find((n, i) => ouvert(i) && !gagne(n.id));
+    chapitreVu = suivant ? chapitreDe(suivant) : 1;
+  }
   montrer('carte');
   $('#carte-etoiles').textContent = `★ ${totalEtoiles()}`;
   $('#carte-pieces').textContent = save.pieces;
@@ -120,8 +133,9 @@ function ouvrirCarte() {
   nav.innerHTML = '';
   for (const ch of CHAPITRES) {
     const b = document.createElement('button');
-    b.className = 'chapitre' + (ch.id === chapitreVu ? ' actif' : '') + (ch.ouvert ? '' : ' ferme');
-    b.textContent = `${ch.ouvert ? '' : '🔒 '}${ch.id}. ${ch.nom}`;
+    const ok = chapitreOuvert(ch);
+    b.className = 'chapitre' + (ch.id === chapitreVu ? ' actif' : '') + (ok ? '' : ' ferme');
+    b.textContent = `${ok ? '' : '🔒 '}${ch.id}. ${ch.nom}`;
     b.onclick = () => { chapitreVu = ch.id; son('clic'); ouvrirCarte(); };
     nav.appendChild(b);
   }
@@ -130,13 +144,17 @@ function ouvrirCarte() {
   $('#carte-texte').textContent = ch.texte;
   const box = $('#niveaux');
   box.innerHTML = '';
-  if (!ch.ouvert) {
-    box.innerHTML = `<div class="chapitre-ferme" style="grid-column:1/-1"><b>Bientôt !</b>${ch.texte}<br><br>
-      Ce chapitre arrive dans une prochaine mise à jour. Il faudra ${ch.etoiles} étoiles pour l'ouvrir : tu en as ${totalEtoiles()}.</div>`;
+  if (!chapitreOuvert(ch)) {
+    const boss = gagne(`${ch.id - 1}-10`);
+    box.innerHTML = `<div class="chapitre-ferme" style="grid-column:1/-1"><b>Chapitre fermé</b>${ch.texte}<br><br>
+      Pour l'ouvrir : ${boss ? '✅' : '⬜'} vaincre le boss du chapitre ${ch.id - 1} ·
+      ${totalEtoiles() >= ch.etoiles ? '✅' : '⬜'} avoir ${ch.etoiles} étoiles (tu en as ${totalEtoiles()}).<br>
+      <small>Rejoue les niveaux pour gagner des étoiles : sans drone balai, et avec le défi.</small></div>`;
     return;
   }
   const suivant = NIVEAUX.findIndex((n, i) => ouvert(i) && !gagne(n.id));
   NIVEAUX.forEach((n, i) => {
+    if (chapitreDe(n) !== ch.id) return;
     const b = document.createElement('button');
     const et = save.niveaux[n.id]?.etoiles || [];
     b.className = 'niveau' + (ouvert(i) ? '' : ' ferme') + (n.boss ? ' boss' : '') + (n.special ? ' special' : '') + (i === suivant ? ' suivant' : '');
@@ -228,7 +246,7 @@ function preparer(i) {
   const pn = $('#choix-nouveau');
   pn.hidden = !neufs.length || i === 0;
   pn.innerHTML = neufs.map((t) => `<b>Nouveau : ${GLOUBS[t].nom}.</b> ${GLOUBS[t].texte}`).join('<br>');
-  if (n.boss) { pn.hidden = false; pn.innerHTML = '<b>Boss : le vaisseau-mère.</b> Il largue des Gloubs et vise tes robots avec son rayon. Ton plasma le touche au bout des couloirs.'; }
+  if (n.boss) { const B = BOSS[n.boss.type]; pn.hidden = false; pn.innerHTML = `<b>Boss : ${B.nom}.</b> ${B.texte}`; }
 
   const dispo = robotsDebloques();
   const places = emplacements();
@@ -345,7 +363,8 @@ function mettreEnPage() {
   decor.width = cv.width; decor.height = cv.height;
   const d = decor.getContext('2d');
   d.scale(r, r);
-  dessinerDecor(d, L, W, H, s ? s.niveau.lignes : [0, 1, 2, 3, 4]);
+  dessinerDecor(d, L, W, H, s ? s.niveau.lignes : [0, 1, 2, 3, 4],
+    s ? { theme: theme(s.niveau), nuit: !!s.niveau.nuit, glace: s.niveau.glace || [] } : {});
   iconesCartes = {};
 }
 addEventListener('resize', () => { if (s) { mettreEnPage(); verifierOrientation(); } });
@@ -420,8 +439,9 @@ function traiterEvenements() {
       }
       case 'mort': {
         const G = GLOUBS[e.gloub];
-        eclats(e.x, e.l + 0.4, G.couleur, e.gloub === 'grand' ? 22 : 12, e.gloub === 'grand' ? 3.5 : 2.6, 0.07);
-        particule({ sorte: 'onde', x: e.x, y: e.l + 0.45, max: 0.4, couleur: G.couleur, r: e.gloub === 'grand' ? 0.8 : 0.5 });
+        const gros = !!G.ecrase;
+        eclats(e.x, e.l + 0.4 - (e.vol ? 0.6 : 0), G.couleur, gros ? 22 : 12, gros ? 3.5 : 2.6, 0.07);
+        particule({ sorte: 'onde', x: e.x, y: e.l + 0.45, max: 0.4, couleur: G.couleur, r: gros ? 0.8 : 0.5 });
         fantomes.push({ g: { type: e.gloub, phase: 0 }, x: e.x, l: e.l, debut: s.t });
         son('mort', 0.05);
         break;
@@ -454,22 +474,34 @@ function traiterEvenements() {
       case 'meteore': particule({ sorte: 'chute', x: e.c + 0.5, y: e.l + 0.5, max: 0.9 }); son('meteore'); break;
       case 'drone': banniere('Drone balai !', 1.6, '#ffb347'); son('drone'); break;
       case 'alerte':
-        banniere(e.boss ? 'Renforts du vaisseau !' : e.derniere ? 'Dernière vague !' : 'Une grosse vague arrive !', 3, '#ff7b5a');
+        banniere(e.boss ? 'Renforts du boss !' : e.derniere ? 'Dernière vague !' : 'Une grosse vague arrive !', 3, '#ff7b5a');
         son('alerte');
         intensiteMusique(2);
         clearTimeout(calmeMusique);
         if (!s.boss) calmeMusique = setTimeout(() => { if (s && !s.fin && !s.boss) intensiteMusique(1); }, 30000);
         break;
-      case 'boss': banniere('Le vaisseau-mère arrive !', 3.2, '#d6b6ff'); son('boss'); intensiteMusique(2); secousse = 0.6; break;
+      case 'boss': banniere(`${BOSS[e.boss].nom} arrive !`, 3.2, '#d6b6ff'); son('boss'); intensiteMusique(2); secousse = 0.6; break;
+      case 'laser': particule({ sorte: 'laser', x: e.c + 0.8, y: e.l + 0.5, fin: Math.min(9.6, e.c + 0.3 + e.portee), robot: e.robot, max: 0.22 }); son('tir', 0.13); break;
+      case 'souffle': particule({ sorte: 'souffle', x: 0, y: 2.5, max: 0.9 }); son('souffle'); banniere('Bourrasque !', 1, '#bfeaff'); break;
+      case 'rebouche': eclats(e.c + 0.5, e.l + 0.5, '#a6f07a', 10, 2, 0.05); eclats(e.c + 0.5, e.l + 0.5, '#9aa0b1', 8, 2, 0.05); son('pose'); break;
+      case 'surgit': eclats(e.x, e.l + 0.6, '#b8a58a', 10, 2.2, 0.05); son('surgit'); break;
+      case 'gel': particule({ sorte: 'onde', x: e.c + 0.5, y: e.l + 0.5, max: 0.5, couleur: '#bfeaff', r: 0.7 }); eclats(e.c + 0.5, e.l + 0.4, '#e6f8ff', 10, 2, 0.05); son('gel'); break;
+      case 'pare': particule({ sorte: 'onde', x: e.c + 0.5, y: e.l + 0.4, max: 0.45, couleur: '#7fe9ff', r: 1.1 }); son('pare'); break;
+      case 'alerteChute': son('vise'); break;
+      case 'rage': eclats(e.x, e.l + 0.3, '#ff6b5a', 6, 1.5, 0.04); son('armure'); break;
+      case 'division': eclats(e.x, e.l + 0.4, '#ffe58a', 8, 2, 0.05); break;
+      case 'lance': particule({ sorte: 'lance', de: e.de, a: e.a, y: e.l + 0.5, max: 0.6 }); son('saut'); break;
+      case 'aimant': particule({ sorte: 'aimant', x: e.c + 0.6, y: e.l + 0.4, gx: e.gx, gy: e.gl + 0.4, max: 0.35 }); son('armure'); break;
+      case 'glissade': eclats(e.x - 0.3, e.l + 0.8, '#e6f8ff', 6, 1.4, 0.04); break;
       case 'vise': son('vise'); break;
       case 'rayon': particule({ sorte: 'rayon', x: e.c + 0.5, y: e.l + 0.5, max: 0.45 }); secousse = 0.2; son('rayon'); break;
       case 'bossVaincu':
         secousse = 1;
         for (let k = 0; k < 6; k++) particule({ sorte: 'boum', x: 9.6 + Math.random() * 0.8, y: 0.5 + k * 0.8, max: 0.9 + k * 0.1, r: 1.4 });
         son('explosion');
-        banniere('Vaisseau-mère vaincu !', 3, '#7ed957');
+        banniere(`${BOSS[e.boss].nom} : vaincu !`, 3, '#7ed957');
         break;
-      case 'saut': son('clic', 0.1); break;
+      case 'saut': son('saut', 0.1); break;
       case 'victoire': setTimeout(finDePartie, 1400); break;
       case 'defaite': setTimeout(finDePartie, 900); break;
     }
@@ -503,6 +535,8 @@ function essayerPoser(l, c) {
     son('refus');
     if (raison === 'energie') banniere('Pas assez de cristaux', 1.1, '#ff9b8a');
     else if (raison === 'occupe') banniere('Case déjà prise', 1, '#ff9b8a');
+    else if (raison === 'obstacle') banniere('On ne construit pas ici', 1, '#ff9b8a');
+    else if (raison === 'bouche') banniere('La foreuse se pose sur une bouche de gelée', 1.4, '#ff9b8a');
     return;
   }
   sel = null;
@@ -567,11 +601,18 @@ function ficheRobot(id) {
   const lignes = [`Coût : <b>${R.cout}</b> cristaux`];
   if (!s.tapis) lignes.push(`Recharge : <b>${R.recharge} s</b> entre deux poses`);
   if (R.pv) lignes.push(`Solidité : <b>${R.pv}</b>`);
-  if (R.tir) lignes.push(`Plasma : <b>${R.tir.degats}</b> par tir${R.tir.nb === 2 ? ', deux tirs' : ''}, toutes les ${R.tir.periode} s`);
+  if (R.tir) lignes.push(`Dégâts : <b>${R.tir.degats}</b> par tir${R.tir.nb === 2 ? ', deux tirs' : ''}, toutes les ${R.tir.periode} s`);
+  if (R.tir?.rayon && R.tir.rayon < 9) lignes.push(`Portée : <b>${R.tir.rayon} cases</b>, touche tous les Gloubs dedans`);
+  if (R.tir?.rayon >= 9) lignes.push('Traverse <b>tout le couloir</b>');
+  if (R.tir?.lob) lignes.push('Passe <b>par-dessus</b> les boucliers');
+  if (R.tir?.tri) lignes.push('Tire dans <b>3 couloirs</b>');
+  if (R.tir?.antiAerien) lignes.push('Touche les Gloubs <b>volants</b>');
+  if (R.aimant) lignes.push(`Arrache une armure de métal toutes les <b>${R.aimant.periode} s</b> (portée ${R.aimant.portee} cases)`);
+  if (R.protege) lignes.push('Protège les robots sur <b>3 × 3 cases</b>');
   if (R.tir?.lent) lignes.push(`Ralentit pendant <b>${R.tir.lent} s</b>`);
   if (R.production) lignes.push(`Fabrique <b>${R.production.valeur}</b> cristaux toutes les ${R.production.periode} s`);
   if (R.armement) lignes.push(`Prête après <b>${R.armement} s</b>, puis <b>${R.degats}</b> de dégâts`);
-  if (R.instant) lignes.push(`<b>${R.degats}</b> de dégâts sur 3 × 3 cases`);
+  if (R.instant && R.degats) lignes.push(`<b>${R.degats}</b> de dégâts sur 3 × 3 cases`);
   fiche(iconeRobot(id, 84), R.nom, ROBOTS[id].texte, lignes);
 }
 function ficheGloub(type) {
@@ -581,6 +622,11 @@ function ficheGloub(type) {
   const lignes = [`Vie : <b>${vie}</b>${G.armure ? ` (dont ${G.armure.pv} de ${G.armure.type})` : ''}`, `Vitesse : <b>${v}</b>`];
   if (G.morsure) lignes.push(`Grignote <b>${G.morsure}</b> de solidité par seconde`);
   if (G.ecrase) lignes.push(`Écrase un robot en <b>${G.ecrase} s</b>`);
+  if (G.vol) lignes.push('<b>Vole</b> : seuls le tri-canon, le souffleur et les météores l\'atteignent');
+  if (G.souterrain) lignes.push('Passe <b>sous terre</b> et ressort près de la base');
+  if (G.rage) lignes.push('Sans son antenne : <b>enragé</b>, rapide et vorace');
+  if (G.division) lignes.push('Vaincu, il se coupe en <b>deux mini Gloubs</b>');
+  if (G.lance) lignes.push('À moitié vaincu, il <b>lance un mini Gloub</b>');
   fiche(iconeGloub(type, 84), G.nom, G.texte, lignes);
 }
 function fiche(icone, nom, texte, lignes) {
@@ -658,7 +704,7 @@ function finDePartie() {
     son('defaite');
     intensiteMusique(0);
     fenetre(`<h2>Les Gloubs sont entrés !</h2><p>Ils ont atteint la base par un couloir sans drone.</p>
-      <p>Astuce : pose des capteurs solaires tôt, puis au moins une tourelle dans chaque couloir.</p>
+      <p>Astuce : des robots producteurs tôt, puis au moins un tireur dans chaque couloir. L'atelier aide aussi !</p>
       <div class="boutons"><button class="btn btn-grand" id="f-rejouer">Réessayer</button><button class="btn" id="f-carte">Retour à la carte</button></div>`);
     $('#f-rejouer').onclick = () => lancer(cartesDe(s));
     $('#f-carte').onclick = () => { fermerFenetre(); s = null; ouvrirCarte(); };
@@ -677,12 +723,14 @@ function finDePartie() {
   const i = NIVEAUX.indexOf(n);
   const suivant = NIVEAUX[i + 1];
   const objectifs = ['Gagner le niveau', 'Sans utiliser de drone balai', DEFIS[n.defi[0]](n.defi[1])];
-  fenetre(`<h2>${n.boss ? 'Chapitre 1 terminé !' : 'Victoire !'}</h2>
+  const ch = chapitreDe(n), chSuivant = CHAPITRES[ch];
+  fenetre(`<h2>${n.boss ? `Chapitre ${ch} terminé !` : 'Victoire !'}</h2>
     <div class="grosses-etoiles">${et.map((v, k) => `<span class="${v ? 'on' : ''}" style="animation-delay:${0.2 + k * 0.25}s">★</span>`).join('')}</div>
     <ul class="objectifs">${objectifs.map((o, k) => `<li class="${et[k] ? 'ok' : ''}">${o}</li>`).join('')}</ul>
     <p class="gain">+${pieces} pièces de lune</p>
     <div id="f-debloque"></div>
-    ${n.boss ? '<p>Bravo ! Le chapitre 2, « Face cachée », arrive bientôt. En attendant : rejoue les niveaux pour les 3 étoiles et améliore tes robots à l\'atelier.</p>' : ''}
+    ${n.boss && chSuivant ? `<p>Bravo ! Le chapitre ${chSuivant.id}, « ${chSuivant.nom} », demande ${chSuivant.etoiles} étoiles : tu en as ${totalEtoiles()}.</p>` : ''}
+    ${n.boss && !chSuivant ? '<p>Le vaisseau amiral est tombé : la Lune est sauvée ! Merci d\'avoir défendu la base jusqu\'au bout. Reste à décrocher toutes les étoiles…</p>' : ''}
     <div class="boutons">${suivant ? '<button class="btn btn-grand" id="f-suivant">Niveau suivant</button>' : ''}
     <button class="btn" id="f-rejouer">Rejouer</button><button class="btn btn-discret" id="f-carte">Carte</button></div>`);
   et.forEach((v, k) => { if (v) setTimeout(() => son('etoile'), 250 + k * 250); });
@@ -693,7 +741,7 @@ function finDePartie() {
     d.insertAdjacentHTML('beforeend', `<div><b>Nouveau robot : ${ROBOTS[n.gain].nom}</b><br><small>${ROBOTS[n.gain].texte}</small></div>`);
     $('#f-debloque').appendChild(d);
   }
-  if (suivant) $('#f-suivant').onclick = () => { fermerFenetre(); s = null; preparer(i + 1); };
+  if (suivant) $('#f-suivant').onclick = () => { fermerFenetre(); s = null; if (ouvert(i + 1)) preparer(i + 1); else { chapitreVu = chapitreDe(suivant); ouvrirCarte(); } };
   $('#f-rejouer').onclick = () => lancer(cartesDe(s));
   $('#f-carte').onclick = () => { fermerFenetre(); s = null; ouvrirCarte(); };
 }
@@ -849,14 +897,18 @@ function dessinerPartie(t) {
   }
 
   // Rayon du vaisseau : cible.
-  if (s.boss?.vise) {
-    const v = s.boss.vise;
+  // Obstacles (bouches de gelée, cratères, brèches).
+  for (const o of s.obstacles.values()) dessinerObstacle(ctx, o.type, X(o.c + 0.5, o.l + 0.5), Y(o.l + 0.5), K(o.l + 0.5), t, theme(s.niveau));
+  // Cibles du boss et météores annoncés.
+  const cible = (l, c, couleur) => {
     const cl = Math.sin(t * 18) > 0;
-    ctx.strokeStyle = cl ? '#ff4d4d' : '#ffb3b3'; ctx.lineWidth = 3;
-    const cx = X(v.c + 0.5, v.l + 0.5), cy = Y(v.l + 0.5), u = K(v.l + 0.5);
+    ctx.strokeStyle = cl ? couleur : '#ffffff'; ctx.lineWidth = 3;
+    const cx = X(c + 0.5, l + 0.5), cy = Y(l + 0.5), u = K(l + 0.5);
     ctx.beginPath(); ctx.ellipse(cx, cy, u * 0.42, u * 0.34, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx - u * 0.55, cy); ctx.lineTo(cx + u * 0.55, cy); ctx.moveTo(cx, cy - u * 0.45); ctx.lineTo(cx, cy + u * 0.45); ctx.stroke();
-  }
+  };
+  if (s.boss) for (const v of s.boss.vise) cible(v.l, v.c, BOSS[s.boss.type].attaque === 'gel' ? '#6fd8ff' : BOSS[s.boss.type].attaque === 'bouche' ? '#7ed957' : '#ff4d4d');
+  for (const e of s.effets) if (e.type === 'chute') cible(e.l, e.c, '#ff8a3a');
 
   // Drones de la base.
   for (let l = 0; l < 5; l++) {
@@ -867,7 +919,7 @@ function dessinerPartie(t) {
   // Vaisseau-mère.
   if (s.boss && s.boss.pv > 0) {
     const entree = Math.min(1, (s.t - s.boss.arrive) / 2);
-    dessinerVaisseau(ctx, X(10.35, 1.2), Y(1.2) - cs * 1.05 - (1 - entree) * cs * 3, cs * 1.05, t, s.boss.pv / s.boss.pvMax);
+    dessinerBoss(ctx, s.boss.type, X(10.35, 1.2), Y(1.2) - cs * 1.05 - (1 - entree) * cs * 3, cs * 1.05, t, s.boss.pv / s.boss.pvMax);
   }
 
   // Robots et Gloubs, ligne par ligne (de haut en bas pour le chevauchement).
@@ -877,14 +929,15 @@ function dessinerPartie(t) {
       const o = { t: s.t, phase: r.id, recul: r.recul, mordu: r.mordu, sante: r.pv / r.pvMax };
       if (s.fin === 'victoire') o.saute = Math.abs(Math.sin(t * 6 + r.id)) * K(r.l + 0.5) * 0.22;
       if (r.type === 'mine') o.arme = Math.min(1, (s.t - r.ne) / r.R.armement);
-      if (r.type === 'capteur') o.pret = 1 - r.prod / r.R.production.periode;
+      if (r.R.production) o.pret = 1 - r.prod / r.R.production.periode;
+      if (s.t < r.gele) o.gele = true;
       const apparition = Math.min(1, (s.t - r.ne) / 0.2);
       ctx.save();
       const rx = X(r.c + 0.5, r.l + 0.5), ry = Y(r.l + 0.5), u = K(r.l + 0.5);
       if (apparition < 1) { ctx.translate(rx, ry); ctx.scale(apparition, apparition); ctx.translate(-rx, -ry); }
       dessinerRobot(ctx, r.type, rx, ry, u, o);
       ctx.restore();
-      if (r.pv < r.pvMax && r.type !== 'mur' && r.type !== 'mine') {
+      if (r.pv < r.pvMax && !['mur', 'mine', 'dome'].includes(r.type)) {
         ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(rx - u * 0.3, ry + u * 0.42, u * 0.6, u * 0.05);
         ctx.fillStyle = '#ff7b6b'; ctx.fillRect(rx - u * 0.3, ry + u * 0.42, u * 0.6 * Math.max(0, r.pv / r.pvMax), u * 0.05);
       }
@@ -897,9 +950,11 @@ function dessinerPartie(t) {
         armure: g.armureMax ? g.armure / g.armureMax : 0,
         saut: g.saut ? Math.min(1, (s.t - g.saut.debut) / 0.8) : null,
         immobile: !!g.mange || s.t < g.etourdi,
+        vol: g.vol, sous: g.sous, rage: g.enrage,
       };
       const vt = s.t * (o.lent ? 0.5 : 1);
       dessinerGloub(ctx, g, X(g.x, l + 0.5), Y(l + 0.5), K(l + 0.5), vt, o);
+      barreDeVie(g, l);
       if (g.mange && !enPause && Math.random() < dtImage * 5) eclats(g.x - 0.45, l + 0.45, '#c9d3e6', 2, 1.3, 0.035);
       if (G.ecrase && g.ecrase > 0) {
         ctx.fillStyle = 'rgba(255,80,60,.8)';
@@ -920,8 +975,23 @@ function dessinerPartie(t) {
   }
   fantomes = fantomes.filter((f) => s.t - f.debut < 0.4);
 
+  // Météores de la pluie ou du boss : ils tombent pendant la dernière seconde.
+  for (const e of s.effets) if (e.type === 'chute') {
+    const f = Math.min(1, Math.max(0, 1 - (e.fin - s.t) / 0.9));
+    if (f <= 0) continue;
+    const x = X(e.c + 0.5 + (1 - f) * 1.8, e.l + 0.5), y = Y(e.l + 0.5) - (1 - f) * cs * 4.5;
+    dessinerRobot(ctx, 'meteore', x, y, cs * 1.1, { t });
+  }
+  // Cailloux de la catapulte (en cloche).
+  for (const b of s.tirs) if (b.lob) {
+    const f = Math.min(1, (s.t - b.depart) / b.duree);
+    const x = b.x + (b.ax - b.x) * f, l = b.l + (b.al - b.l) * f;
+    const h = Math.sin(Math.PI * f) * K(l + 0.5) * 1.3;
+    ctx.fillStyle = '#7a5a3a';
+    ctx.beginPath(); ctx.arc(X(x, l + 0.5), Y(l + 0.5) - K(l + 0.5) * 0.2 - h, K(l + 0.5) * 0.08, 0, Math.PI * 2); ctx.fill();
+  }
   // Tirs.
-  for (const b of s.tirs) dessinerTir(ctx, X(b.x, b.l + 0.5), Y(b.l + 0.5) - K(b.l + 0.5) * 0.08, K(b.l + 0.5), b.sorte);
+  for (const b of s.tirs) if (!b.lob) dessinerTir(ctx, X(b.x, b.l + 0.5), Y(b.l + 0.5) - K(b.l + 0.5) * 0.08, K(b.l + 0.5), b.sorte);
 
   // Cristaux.
   for (const x of s.cristaux) {
@@ -973,6 +1043,26 @@ function dessinerPartie(t) {
   ctx.restore();
 }
 
+// Barre de vie au-dessus d'un Gloub touché : vert = sa vie, gris = son armure (casque, bouclier…).
+function barreDeVie(g, l) {
+  const tot = g.pvMax + g.armureMax;
+  const reste = Math.max(0, g.pv) + g.armure;
+  if (reste >= tot || g.sous) return;
+  const G = GLOUBS[g.type];
+  const u = K(l + 0.5), ech = G.echelle || 1;
+  const w = u * 0.55 * Math.min(1.6, Math.max(0.8, ech));
+  const x = X(g.x, l + 0.5) - w / 2;
+  let y = Y(l + 0.5) - u * (0.3 + 0.45 * ech) - (g.vol ? u * 0.6 : 0) - (G.armure?.type === 'ballon' && g.armure > 0 ? u * 0.45 : 0);
+  const h = Math.max(3, u * 0.07);
+  ctx.fillStyle = 'rgba(10,12,28,.75)';
+  ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+  const fv = Math.max(0, g.pv) / tot, fa = g.armure / tot;
+  ctx.fillStyle = fv > 0.5 * (g.pvMax / tot) ? '#7ed957' : '#ffb347';
+  ctx.fillRect(x, y, w * fv, h);
+  ctx.fillStyle = '#c9d3e6';
+  ctx.fillRect(x + w * fv, y, w * fa, h);
+}
+
 function dessinerParticule(p, t) {
   const { cs } = L;
   const f = p.vie / p.max;
@@ -1012,12 +1102,40 @@ function dessinerParticule(p, t) {
       ctx.strokeStyle = `rgba(255,255,255,${1 - f})`; ctx.lineWidth = cs * 0.07 * (1 - f); ctx.stroke();
       break;
     }
+    case 'laser': {
+      const c = p.robot === 'laser' ? '255,90,90' : p.robot === 'torche' ? '255,170,70' : '255,126,182';
+      const ep = (p.robot === 'torche' ? 0.3 : p.robot === 'laser' ? 0.16 : 0.1) * K(p.y) * (1 - f);
+      const y = Y(p.y) - K(p.y) * 0.08;
+      ctx.strokeStyle = `rgba(${c},${0.85 * (1 - f)})`; ctx.lineWidth = ep; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(X(p.x, p.y), y); ctx.lineTo(X(p.fin, p.y), y); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,255,255,${1 - f})`; ctx.lineWidth = ep * 0.35; ctx.stroke();
+      break;
+    }
+    case 'souffle': {
+      ctx.strokeStyle = `rgba(220,245,255,${0.6 * (1 - f)})`; ctx.lineWidth = cs * 0.05; ctx.lineCap = 'round';
+      for (let k = 0; k < 14; k++) {
+        const l = (k * 0.37) % 5, x = (f * 12 + k * 0.7) % 11 - 1;
+        ctx.beginPath(); ctx.moveTo(X(x, l + 0.3), Y(l + 0.3)); ctx.lineTo(X(x + 1.2, l + 0.3), Y(l + 0.3)); ctx.stroke();
+      }
+      break;
+    }
+    case 'lance': {
+      const x = p.de + (p.a - p.de) * f, h = Math.sin(Math.PI * f) * K(p.y) * 2;
+      dessinerGloub(ctx, { type: 'mini', phase: 0 }, X(x, p.y), Y(p.y) - h, K(p.y), t, { immobile: true });
+      break;
+    }
+    case 'aimant': {
+      ctx.strokeStyle = `rgba(255,214,90,${1 - f})`; ctx.lineWidth = cs * 0.04; ctx.setLineDash([cs * 0.08, cs * 0.06]);
+      ctx.beginPath(); ctx.moveTo(X(p.x, p.y), Y(p.y) - K(p.y) * 0.3); ctx.lineTo(X(p.gx, p.gy), Y(p.gy) - K(p.gy) * 0.2); ctx.stroke();
+      ctx.setLineDash([]);
+      break;
+    }
     case 'piece': {
       ctx.save();
       ctx.translate(X(p.x, p.y), Y(p.y));
       ctx.rotate(p.rot);
       ctx.globalAlpha = 1 - f;
-      ctx.fillStyle = p.piece === 'casque' ? '#ffb02e' : p.piece === 'bouclier' ? '#b8c2d8' : '#ff8fc7';
+      ctx.fillStyle = { casque: '#ffb02e', bouclier: '#b8c2d8', cuirasse: '#a9b2c6', ballon: '#e03a4a', antenne: '#ff4d4d' }[p.piece] || '#ff8fc7';
       if (p.piece === 'casque') { ctx.beginPath(); ctx.ellipse(0, 0, cs * 0.2, cs * 0.13, 0, Math.PI, Math.PI * 2); ctx.fill(); }
       else ctx.fillRect(-cs * 0.08, -cs * 0.25, cs * 0.16, cs * 0.5);
       ctx.restore();

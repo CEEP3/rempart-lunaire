@@ -77,6 +77,11 @@ const SONS = {
   rayon: () => bip({ f: 1500, f2: 100, duree: 0.4, type: 'sawtooth', vol: 0.06 }),
   vise: () => bip({ f: 1000, duree: 0.08, type: 'square', vol: 0.04 }),
   etoile: () => bip({ f: 1200, f2: 1800, duree: 0.2, vol: 0.08 }),
+  souffle: () => { bruit({ duree: 0.9, vol: 0.2, filtre: 900 }); bip({ f: 200, f2: 500, duree: 0.7, type: 'sine', vol: 0.05 }); },
+  surgit: () => { bruit({ duree: 0.3, vol: 0.12, filtre: 400 }); bip({ f: 120, f2: 240, duree: 0.2, type: 'triangle', vol: 0.06 }); },
+  gel: () => { bip({ f: 2000, f2: 1200, duree: 0.3, type: 'sine', vol: 0.06 }); bip({ f: 2600, duree: 0.15, vol: 0.04, delai: 0.08 }); },
+  pare: () => bip({ f: 600, f2: 900, duree: 0.18, type: 'triangle', vol: 0.08 }),
+  saut: () => bip({ f: 400, f2: 800, duree: 0.12, type: 'sine', vol: 0.05 }),
 };
 
 // Joue un son (au plus une fois tous les `ecart` secondes pour les sons répétés).
